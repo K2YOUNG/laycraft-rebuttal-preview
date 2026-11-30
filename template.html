@@ -697,10 +697,27 @@
     border-radius: 3px;
   }
 
+  /* Write tab: edit the formatted text in place; it looks like Preview */
+  .md.rich {
+    min-height: 120px;
+    padding: 10px 12px;
+    border: 1px dashed var(--or-blue);
+    border-radius: 4px;
+    background: #fff;
+    outline: none;
+    cursor: text;
+  }
+  .md.rich:focus { border-style: solid; box-shadow: 0 0 0 2px var(--or-blue-soft); }
+  .md.rich table { display: block; overflow-x: auto; }
+  .md.rich .rb > :last-child { margin-bottom: 10px; }
+  .write-hint { font-size: 12px; color: var(--or-muted); margin: 0 0 6px; }
+
   textarea.write {
     width: 100%;
     min-height: 400px;
-    font: 13px/1.55 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.6;
     padding: 12px;
     border: 1px solid var(--or-border-strong);
     border-radius: 4px;
@@ -852,6 +869,8 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.6/lib/marked.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/turndown-plugin-gfm@1.0.2/dist/turndown-plugin-gfm.js"></script>
 </head>
 <body>
 
@@ -1024,6 +1043,28 @@
     b.textContent = "The Markdown renderer did not load (are you offline?). Text is shown unrendered; counts are still correct.";
   }
 
+  /* HTML -> Markdown for the Write tab, tuned to write Markdown the way this rebuttal is typed:
+     "- " bullets, **bold**, GFM tables, and no backslash escaping (so "[G1]" stays "[G1]"). */
+  var TD = null;
+  if (typeof window.TurndownService === "function") {
+    TD = new TurndownService({ headingStyle: "atx", bulletListMarker: "-", strongDelimiter: "**", emDelimiter: "*", codeBlockStyle: "fenced", br: "" });
+    TD.escape = function (s) { return s; };
+    if (window.turndownPluginGfm) TD.use([turndownPluginGfm.tables, turndownPluginGfm.strikethrough]);
+    TD.addRule("tightListItem", {
+      filter: "li",
+      replacement: function (content, node) {
+        content = content.replace(/^\n+/, "").replace(/\n+$/, "\n").replace(/\n/gm, "\n  ");
+        var p = node.parentNode, prefix = "- ";
+        if (p && p.nodeName === "OL") {
+          var start = p.getAttribute("start"), idx = [].indexOf.call(p.children, node);
+          prefix = (start ? Number(start) + idx : idx + 1) + ". ";
+        }
+        return prefix + content + (node.nextSibling && !/\n$/.test(content) ? "\n" : "");
+      }
+    });
+  }
+  function htmlToMd(html) { return TD.turndown(html); }
+
   function fill(el, md) {
     el.innerHTML = render(md);
     el.querySelectorAll("table").forEach(function (t) {
@@ -1123,6 +1164,7 @@
           '<div class="tablist" role="tablist" aria-label="Response view mode">' +
             '<button type="button" class="tab" role="tab" data-tab="preview" aria-selected="true">Preview</button>' +
             '<button type="button" class="tab" role="tab" data-tab="write" aria-selected="false">Write</button>' +
+            '<button type="button" class="tab" role="tab" data-tab="source" aria-selected="false">Markdown</button>' +
           '</div>' +
           '<span class="spacer"></span>' +
           '<span class="edited" hidden>edited locally</span>' +
@@ -1131,7 +1173,11 @@
         '</div>' +
         '<div class="field"><span class="fname">Comment:</span>' +
           '<div class="md preview"></div>' +
-          '<textarea class="write" hidden spellcheck="true" aria-label="Response text"></textarea>' +
+          '<div class="rich-wrap" hidden>' +
+            '<p class="write-hint">Click into the text and edit it as it looks. ⌘B / Ctrl+B for bold. Unchanged paragraphs keep their exact Markdown.</p>' +
+            '<div class="md rich" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Response text (formatted)"></div>' +
+          '</div>' +
+          '<textarea class="write" hidden spellcheck="true" aria-label="Response text (Markdown)"></textarea>' +
         '</div>' +
         '<ul class="lint"></ul>' +
         '<div class="fb" hidden>' +
@@ -1150,24 +1196,95 @@
         '</div>' +
       '</div>';
 
-    var ta = a.querySelector("textarea");
+    var ta = a.querySelector("textarea.write");
     ta.value = textOf(id);
     a.querySelector(".twisty").addEventListener("click", function (e) {
       var c = a.classList.toggle("collapsed");
       e.currentTarget.textContent = c ? "+" : "−";
       e.currentTarget.setAttribute("aria-expanded", String(!c));
     });
-    a.querySelectorAll(".tab").forEach(function (t) {
-      t.addEventListener("click", function () {
-        var w = t.dataset.tab === "write";
-        a.querySelectorAll(".tab").forEach(function (o) { o.setAttribute("aria-selected", String(o === t)); });
-        ta.hidden = !w; a.querySelector(".preview").hidden = w;
-        if (w) ta.focus();
+    var rich = a.querySelector(".rich"), richWrap = a.querySelector(".rich-wrap");
+    var richOk = haveMarked && !!TD;
+    if (!richOk) a.querySelector('[data-tab="write"]').hidden = true; // converter missing: Markdown tab only
+    var blocks = [], richTimer = null;
+
+    // Render each Markdown block (paragraph, list, table…) into its own wrapper, remembering its source.
+    // On save, an untouched block returns its original Markdown byte for byte; only edited blocks are
+    // converted back from HTML, so a one-word edit cannot reformat the rest of the response.
+    function richLoad() {
+      var md = textOf(id), toks = marked.lexer(md);
+      blocks = []; rich.innerHTML = "";
+      if (toks.map(function (t) { return t.raw; }).join("") !== md) { blocks = null; rich.innerHTML = render(md); return; }
+      toks.forEach(function (t) {
+        if (t.type === "space") { blocks.push({ raw: t.raw }); return; }
+        var d = document.createElement("div");
+        d.className = "rb"; d.innerHTML = render(t.raw);
+        rich.appendChild(d);
+        blocks.push({ raw: t.raw, el: d, html: d.innerHTML, tok: t });
       });
+    }
+    // Tables are rebuilt in the style they were typed in (outer pipes or not, the same separator
+    // row), and any row whose cells were not touched keeps its original line.
+    function tableToMd(b) {
+      var lines = b.raw.replace(/\n+$/, "").split("\n");
+      var outer = /^\s*\|/.test(lines[0]);
+      var origCells = [b.tok.header].concat(b.tok.rows).map(function (r) { return r.map(function (c) { return c.text; }); });
+      var rows = [].map.call(b.el.querySelectorAll("tr"), function (tr) {
+        return [].map.call(tr.children, function (c) { return htmlToMd(c.innerHTML).replace(/\s*\n\s*/g, " ").trim(); });
+      });
+      if (!rows.length) return "";
+      var fmt = function (cells) { return outer ? "| " + cells.join(" | ") + " |" : cells.join(" | "); };
+      var out = rows.map(function (cells, i) {
+        var o = origCells[i], li = i === 0 ? 0 : i + 1;
+        return o && lines[li] != null && o.join("\u0000") === cells.join("\u0000") ? lines[li] : fmt(cells);
+      });
+      var sep = rows[0].length === b.tok.header.length ? lines[1] : rows[0].map(function () { return "-"; }).join("|");
+      out.splice(1, 0, sep);
+      return out.join("\n");
+    }
+    function richToMd() {
+      var stray = !blocks || [].some.call(rich.childNodes, function (n) {
+        return n.nodeType === 1 ? !n.classList.contains("rb") : (n.nodeType === 3 && n.textContent.trim() !== "");
+      });
+      if (stray) return htmlToMd(rich.innerHTML); // structure was broken up by the edit: convert everything
+      var out = blocks.map(function (b) {
+        if (!b.el) return b.raw;
+        if (!b.el.isConnected) return "";
+        if (b.el.innerHTML === b.html) return b.raw;
+        var isTable = b.tok.type === "table" && b.el.querySelector("table");
+        var trail = (b.raw.match(/\n*$/) || [""])[0], md = (isTable ? tableToMd(b) : htmlToMd(b.el.innerHTML)).replace(/\n+$/, "");
+        return md.trim() ? md + trail : "";
+      }).join("");
+      return out.replace(/^\n+/, "");
+    }
+    function richInput() {
+      clearTimeout(richTimer);
+      richTimer = setTimeout(function () { store[id] = richToMd(); save(); ta.value = store[id]; update(id); }, 150);
+    }
+    rich.addEventListener("input", richInput);
+    rich.addEventListener("paste", function (e) { // paste as plain text so outside styling never comes in
+      var t = e.clipboardData && e.clipboardData.getData("text/plain");
+      if (t == null) return;
+      e.preventDefault();
+      document.execCommand("insertText", false, t);
     });
+
+    function showTab(name) {
+      a.querySelectorAll(".tab").forEach(function (o) { o.setAttribute("aria-selected", String(o.dataset.tab === name)); });
+      a.querySelector(".preview").hidden = name !== "preview";
+      richWrap.hidden = name !== "write";
+      ta.hidden = name !== "source";
+      if (name === "write") { richLoad(); rich.focus(); }
+      if (name === "source") { ta.value = textOf(id); ta.focus(); }
+    }
+    a.querySelectorAll(".tab").forEach(function (t) {
+      t.addEventListener("click", function () { showTab(t.dataset.tab); });
+    });
+    a._reloadEditors = function () { if (!richWrap.hidden) richLoad(); if (store[id] == null) ta.value = textOf(id); };
     ta.addEventListener("input", function () { store[id] = ta.value; save(); update(id); });
     a.querySelector(".reset").addEventListener("click", function () {
       delete store[id]; save(); ta.value = textOf(id); update(id);
+      if (!richWrap.hidden) richLoad();
     });
     a.querySelector(".copy").addEventListener("click", function (ev) {
       var btn = ev.currentTarget, txt = textOf(id);
@@ -1300,7 +1417,9 @@
     mode = m; store.__mode = m; save();
     document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === m)); });
     ORDER.forEach(function (id) {
-      if (store[id] == null) document.querySelector("#resp-" + id + " textarea").value = textOf(id);
+      var card = document.getElementById("resp-" + id);
+      if (store[id] == null) card.querySelector("textarea.write").value = textOf(id);
+      if (card._reloadEditors) card._reloadEditors();
       update(id);
     });
   }
