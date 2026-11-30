@@ -1323,7 +1323,7 @@
     login.innerHTML =
       '<b>Feedback</b>' +
       '<label>Name <input type="text" class="fb-name" autocomplete="name" size="14"></label>' +
-      '<label>Passcode <input type="password" class="fb-pass" autocomplete="off" size="12"></label>' +
+      '<label class="fb-pass-wrap" hidden>Passcode <input type="password" class="fb-pass" autocomplete="off" size="12"></label>' +
       '<button type="button" class="or-btn fb-save">Save</button>' +
       '<span class="fb-msg" role="status"></span>';
     var thread = document.getElementById("thread");
@@ -1397,11 +1397,15 @@
     }
 
     function load() {
-      if (!me.pass) { msg.textContent = "Enter your name and the passcode from the authors to see and leave feedback."; return; }
       msg.textContent = "Loading feedback…";
       call({ action: "list" }).then(function (res) {
-        if (!res.ok) { msg.textContent = res.error === "passcode" ? "Wrong passcode." : "Could not load feedback (" + res.error + ")."; showForms(false); return; }
-        msg.textContent = "Signed in as " + (me.name || "anonymous") + ". " + res.items.length + " item(s) so far.";
+        if (!res.ok) {
+          var needPass = res.error === "passcode";
+          if (needPass) login.querySelector(".fb-pass-wrap").hidden = false; // only shown if the authors turned a passcode on
+          msg.textContent = needPass ? (me.pass ? "Wrong passcode." : "Enter the passcode from the authors.") : "Could not load feedback (" + res.error + ").";
+          showForms(false); return;
+        }
+        msg.textContent = (me.name ? "Commenting as " + me.name : "Enter your name so the authors know who wrote what") + " · " + res.items.length + " item(s) so far.";
         showForms(true);
         ORDER.forEach(function (id) {
           var card = document.getElementById("resp-" + id);
