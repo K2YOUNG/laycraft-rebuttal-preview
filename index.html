@@ -1,142 +1,959 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LayCraft Rebuttal Preview</title>
+<title>LayCraft: Crafting Layout Patterns from Language Instructions and Design Rules | OpenReview ARR Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
+  /* Official openreview/openreview-web theme tokens */
   :root {
-    --bg: #ffffff; --fg: #1f2328; --muted: #6a6f76; --line: #e2e4e8; --soft: #f5f6f8;
-    --accent: #2c5a85; --reply: #cfd6de; --bar: #2a2e35; --bar-fg: #f2f3f5;
-    --ok: #23733a; --ok-bg: #e7f4ea; --warn: #9a5b00; --warn-bg: #fdf1dc; --bad: #b3261e; --bad-bg: #fbe6e4;
+    --or-bg: #fffdfa;
+    --or-surface: #ffffff;
+    --or-panel: #f7f6f4;
+    --or-sandy: #efece3;
+    --or-red: #8c1b13;
+    --or-red-dark: #7d1803;
+    --or-red-soft: #f9eceb;
+    --or-blue: #3e6775;
+    --or-blue-dark: #2c3a4a;
+    --or-blue-soft: #edf3f5;
+    --or-fg: #333333;
+    --or-muted: #616161;
+    --or-light-gray: #c6c6c6;
+    --or-border: rgba(0, 0, 0, 0.11);
+    --or-border-strong: #d6d3cb;
+    --ok: #1f6b36;
+    --ok-bg: #e8f5ec;
+    --warn: #8f5300;
+    --warn-bg: #fef3dc;
+    --bad: #a61e16;
+    --bad-bg: #f8e2e0;
     color-scheme: light;
   }
+
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg);
-    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
-  .wrap { max-width: 960px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  .topbar { background: var(--bar); color: var(--bar-fg); }
-  .topbar .wrap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding-block: 10px; }
-  .topbar b { font-size: 15px; letter-spacing: .2px; }
-  .topbar span { opacity: .75; font-size: 12.5px; }
-  .banner { background: var(--bad-bg); color: var(--bad); padding: 10px 14px; border-radius: 6px; margin-top: 14px; }
+  [hidden] { display: none !important; }
+  html {
+    font-size: 16px;
+    scrollbar-gutter: stable;
+    background: var(--or-bg);
+  }
+  body {
+    margin: 0;
+    background: var(--or-bg);
+    color: var(--or-fg);
+    font: 14px/1.55 "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  a { color: var(--or-blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button:focus-visible, textarea:focus-visible, select:focus-visible, .chip:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--or-blue);
+    outline-offset: 2px;
+  }
 
-  .note-head { padding-block: 22px 14px; border-bottom: 1px solid var(--line); }
-  .note-head h1 { font-size: 22px; line-height: 1.3; margin: 0 0 6px; }
-  .meta { color: var(--muted); font-size: 13px; }
-  details.how { margin-top: 10px; font-size: 13px; color: var(--muted); }
-  details.how summary { cursor: pointer; color: var(--accent); }
-  details.how ul { margin: 6px 0 0; padding-left: 18px; }
+  .container {
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
+  }
 
-  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding-block: 12px; border-bottom: 1px solid var(--line); position: sticky; top: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 5; }
-  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
-  button:focus-visible, textarea:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-  .seg button { border: 0; background: var(--bg); padding: 5px 10px; font: inherit; font-size: 13px; cursor: pointer; color: var(--fg); }
-  .seg button + button { border-left: 1px solid var(--line); }
-  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
-  .lbl { font-size: 12.5px; color: var(--muted); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font-size: 12.5px; border-radius: 999px; padding: 2px 9px; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
-  .chip.ok, .counter.ok { background: var(--ok-bg); color: var(--ok); }
-  .chip.warn, .counter.warn { background: var(--warn-bg); color: var(--warn); }
-  .chip.bad, .counter.bad { background: var(--bad-bg); color: var(--bad); }
-  button.small { font: inherit; font-size: 12.5px; border: 1px solid var(--line); background: var(--bg); border-radius: 5px; padding: 3px 9px; cursor: pointer; color: var(--fg); }
-  button.small:hover { background: var(--soft); }
+  /* 1. OpenReview Global Burgundy Navbar */
+  .or-navbar {
+    background: var(--or-red);
+    border-bottom: 1px solid var(--or-red-dark);
+    color: #fff;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+  }
+  .or-navbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 8px;
+    flex-wrap: wrap;
+  }
+  .or-nav-left {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    flex-wrap: wrap;
+  }
+  .or-brand {
+    display: inline-flex;
+    align-items: baseline;
+    color: #fff;
+    font-size: 19px;
+    letter-spacing: -0.3px;
+    text-decoration: none;
+    line-height: 1;
+  }
+  .or-brand:hover { text-decoration: none; color: #fff; }
+  .or-brand strong { font-weight: 700; }
+  .or-brand span { font-weight: 400; opacity: 0.85; font-size: 15px; }
+  .or-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.86);
+  }
+  .or-nav-links span { cursor: default; }
+  .or-sim-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    background: rgba(0, 0, 0, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #fff;
+    padding: 3px 10px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  .or-sim-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ffd166;
+    display: inline-block;
+  }
 
-  #thread { padding-block: 8px 60px; }
-  .note { padding: 14px 0 6px; border-bottom: 1px solid var(--line); }
-  .note-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-  .note-h h3 { margin: 0; font-size: 15.5px; color: var(--accent); flex: 1 1 auto; min-width: 0; }
-  .twisty { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 13px; padding: 0 2px; width: 18px; }
-  .sig { color: var(--muted); font-size: 12.5px; margin: 2px 0 8px 0; }
-  .sig i { font-style: italic; }
-  .collapsed > .body { display: none; }
-  .field { margin: 8px 0; }
-  .fname { display: block; font-weight: 600; margin-bottom: 2px; }
-  .replies { margin-left: 14px; padding-left: 16px; border-left: 3px solid var(--reply); }
-  .replies > .note { border-bottom: 0; }
-  .score-line { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13.5px; margin: 10px 0 4px; }
-  .score-line b { font-weight: 600; }
+  /* 2. Venue Breadcrumb Strip */
+  .or-breadcrumb-bar {
+    background: var(--or-sandy);
+    border-bottom: 1px solid var(--or-border);
+    font-size: 12.5px;
+    color: var(--or-muted);
+  }
+  .or-breadcrumb-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding-block: 7px;
+    flex-wrap: wrap;
+  }
+  .or-crumbs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .or-crumbs .crumb-link { color: var(--or-blue); font-weight: 500; }
+  .or-crumbs .crumb-sep { color: #9a968c; }
+  .or-cycle-badge {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--or-red);
+    background: #fff;
+    border: 1px solid rgba(140, 27, 19, 0.25);
+    padding: 1px 8px;
+    border-radius: 3px;
+  }
 
-  .counter { font-size: 12.5px; border-radius: 999px; padding: 2px 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 6px; }
-  .tab { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--bg); border-radius: 5px 5px 0 0; padding: 3px 12px; cursor: pointer; color: var(--muted); }
-  .tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--bg); background: var(--soft); }
+  main.forum {
+    flex: 1 0 auto;
+    padding-top: 22px;
+    padding-bottom: 64px;
+  }
+
+  .banner {
+    background: var(--bad-bg);
+    color: var(--bad);
+    border: 1px solid rgba(166, 30, 22, 0.25);
+    padding: 10px 14px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+
+  /* 3. Forum Paper Header (.forum-note) */
+  .forum-note {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--or-border);
+  }
+  .forum-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .forum-title-row h1 {
+    margin: 0;
+    font-size: clamp(21px, 2.6vw, 31px);
+    font-weight: 700;
+    line-height: 1.24;
+    letter-spacing: -0.4px;
+    color: var(--or-blue-dark);
+  }
+  .or-pdf-tag {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border: 1px solid rgba(140, 27, 19, 0.3);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--or-red);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    margin-top: 4px;
+  }
+  .forum-authors {
+    margin: 8px 0 6px;
+    font-size: 17px;
+    font-style: italic;
+    font-weight: 400;
+    color: var(--or-blue-dark);
+  }
+  .forum-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    font-size: 12.5px;
+    color: var(--or-muted);
+    margin: 6px 0 12px;
+  }
+  .forum-meta .meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .forum-meta svg {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 auto;
+    opacity: 0.75;
+  }
+
+  /* ARR Paper Metadata Table + Review Summary Card */
+  .forum-summary-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .or-meta-box, .or-scores-box {
+    background: var(--or-panel);
+    border: 1px solid #e7e5df;
+    border-radius: 4px;
+    padding: 10px 14px;
+    font-size: 12.5px;
+  }
+  .or-meta-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+  .or-meta-list li strong {
+    color: var(--or-red);
+    font-weight: 700;
+    margin-right: 4px;
+  }
+  .or-scores-head {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--or-blue-dark);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .or-scores-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .or-scores-table th, .or-scores-table td {
+    padding: 3px 6px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    text-align: left;
+  }
+  .or-scores-table th {
+    color: var(--or-muted);
+    font-weight: 600;
+  }
+  .or-scores-table tr:last-child td { border-bottom: 0; }
+  .or-scores-table .rev-id {
+    font-weight: 700;
+    color: var(--or-blue);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .or-scores-table .rev-id:hover { text-decoration: underline; }
+
+  details.how {
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--or-muted);
+  }
+  details.how summary {
+    cursor: pointer;
+    color: var(--or-blue);
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  details.how ul {
+    margin: 6px 0 0;
+    padding: 8px 14px 8px 28px;
+    background: var(--or-panel);
+    border: 1px solid #e7e5df;
+    border-radius: 4px;
+  }
+  details.how li { margin: 3px 0; }
+  details.how code {
+    font: 12px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--or-sandy);
+    padding: 1px 4px;
+    border-radius: 3px;
+    color: var(--or-fg);
+  }
+
+  /* 4. OpenReview Filter Controls Bar (Sticky with state-aware shadow) */
+  .sticky-sentinel { height: 1px; margin-top: 16px; }
+  .filter-controls {
+    background: var(--or-panel);
+    border: 1px solid #e4e1da;
+    border-radius: 4px;
+    padding: 9px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    transition: box-shadow 0.16s ease, border-color 0.16s ease;
+  }
+  .filter-controls.is-stuck {
+    box-shadow: 0 4px 14px rgba(44, 58, 74, 0.12);
+    border-color: var(--or-border-strong);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  .fc-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .fc-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--or-muted);
+  }
+  .fc-select {
+    height: 30px;
+    padding: 2px 8px;
+    border: 1px solid var(--or-border-strong);
+    border-radius: 3px;
+    background: #fff;
+    color: var(--or-fg);
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--or-border-strong);
+    border-radius: 3px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    padding: 4px 10px;
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    color: var(--or-fg);
+    height: 28px;
+  }
+  .seg button + button { border-left: 1px solid var(--or-border-strong); }
+  .seg button[aria-pressed="true"] {
+    background: var(--or-blue);
+    color: #fff;
+    font-weight: 600;
+  }
+  button.or-btn {
+    font: inherit;
+    font-size: 12.5px;
+    height: 30px;
+    border: 1px solid var(--or-border-strong);
+    background: #fff;
+    border-radius: 3px;
+    padding: 0 10px;
+    cursor: pointer;
+    color: var(--or-fg);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  button.or-btn:hover { background: var(--or-sandy); }
+  button.or-btn-primary {
+    background: var(--or-blue);
+    border-color: var(--or-blue);
+    color: #fff;
+  }
+  button.or-btn-primary:hover { background: var(--or-blue-dark); }
   .spacer { flex: 1 1 auto; }
-  .edited { font-size: 12px; color: var(--warn); }
-  .left { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  textarea.write { width: 100%; min-height: 420px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 10px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; color: var(--fg); background: var(--bg); }
-  .lint { list-style: none; margin: 8px 0 4px; padding: 0; font-size: 12.5px; }
-  .lint li { padding: 5px 9px; border-radius: 5px; margin: 4px 0; }
-  .lint li.warn { background: var(--warn-bg); color: var(--warn); }
-  .lint li.bad { background: var(--bad-bg); color: var(--bad); }
-  .lint li.info { background: var(--soft); color: var(--muted); }
-  .lint li code { font-size: 12px; color: var(--fg); background: rgba(255,255,255,.6); padding: 0 3px; border-radius: 3px; }
-  .lint li ol { margin: 3px 0 0; padding-left: 20px; }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .chip {
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 3px;
+    padding: 3px 8px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .chip.ok, .counter.ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(31, 107, 54, 0.22); }
+  .chip.warn, .counter.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(143, 83, 0, 0.25); }
+  .chip.bad, .counter.bad { background: var(--bad-bg); color: var(--bad); border-color: rgba(166, 30, 22, 0.28); }
 
-  /* rendered Markdown */
-  .md { overflow-wrap: anywhere; }
+  /* 5. Forum Thread & Notes (Official OpenReview Structure) */
+  .thread-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 18px 0 8px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--or-sandy);
+    font-size: 13px;
+    color: var(--or-muted);
+  }
+  .thread-heading strong {
+    color: var(--or-blue-dark);
+    font-size: 14px;
+  }
+
+  #thread {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .thread-block {
+    border-bottom: 1px solid var(--or-border);
+    padding-bottom: 14px;
+  }
+  .thread-block:last-child { border-bottom: 0; }
+
+  .note {
+    background: var(--or-surface);
+    border: 1px solid #e6e3dc;
+    border-radius: 4px;
+    padding: 14px 18px 12px;
+  }
+  .note.review {
+    border-top: 3px solid var(--or-blue);
+  }
+  .note.comment {
+    border-top: 3px solid var(--or-red);
+    background: #ffffff;
+  }
+  .note.general-comment {
+    border-top: 3px solid var(--or-red);
+  }
+
+  .note-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px 12px;
+  }
+  .note-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .twisty {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--or-border-strong);
+    border-radius: 3px;
+    background: var(--or-panel);
+    color: var(--or-blue-dark);
+    font: 700 13px/1 monospace;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+  .twisty:hover { background: var(--or-sandy); }
+
+  .note-title {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--or-blue-dark);
+    line-height: 1.3;
+  }
+  .or-type-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 3px;
+    letter-spacing: 0.2px;
+    white-space: nowrap;
+  }
+  .or-type-badge.review-badge {
+    background: var(--or-blue-soft);
+    color: var(--or-blue);
+    border: 1px solid rgba(62, 103, 117, 0.25);
+  }
+  .or-type-badge.comment-badge {
+    background: var(--or-red-soft);
+    color: var(--or-red);
+    border: 1px solid rgba(140, 27, 19, 0.22);
+  }
+
+  .note-meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    margin: 5px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+    font-size: 12px;
+    color: var(--or-muted);
+  }
+  .note-meta-bar .sig-author {
+    font-style: italic;
+    color: var(--or-blue-dark);
+    font-weight: 600;
+  }
+  .note-meta-bar .readers {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .note-meta-bar svg {
+    width: 13px;
+    height: 13px;
+    opacity: 0.7;
+  }
+
+  .review-quick-scores {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .score-pill {
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: var(--or-sandy);
+    color: var(--or-blue-dark);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .collapsed > .note-body { display: none; }
+  .collapsed .note-meta-bar { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+
+  /* OpenReview Note Fields (.note-content) */
+  .field {
+    margin: 0 0 12px;
+  }
+  .field:last-child { margin-bottom: 0; }
+  .fname {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--or-red);
+    margin-bottom: 4px;
+  }
+
+  .score-block {
+    margin-top: 12px;
+    padding: 9px 12px;
+    background: var(--or-panel);
+    border: 1px solid #e7e5df;
+    border-radius: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+    font-size: 13px;
+  }
+  .score-block .s-item b {
+    color: var(--or-red);
+    font-weight: 700;
+    margin-right: 4px;
+  }
+
+  /* OpenReview Nested Reply Rail */
+  .replies {
+    margin-top: 10px;
+    margin-left: 18px;
+    padding-left: 18px;
+    border-left: 3px solid var(--or-light-gray);
+    transition: border-color 0.15s ease;
+  }
+  .replies:hover { border-left-color: var(--or-blue); }
+
+  /* Comment Editor / Preview Tabs (modern-web-guidance WCAG underline pattern) */
+  .counter-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .counter {
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 3px;
+    padding: 2px 8px;
+    border: 1px solid transparent;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .left {
+    font-size: 12px;
+    color: var(--or-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabs-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    border-bottom: 1px solid var(--or-border);
+    padding-bottom: 6px;
+  }
+  .tablist {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .tab {
+    position: relative;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    border: 0;
+    background: transparent;
+    padding: 5px 12px 7px;
+    cursor: pointer;
+    color: var(--or-muted);
+    border-radius: 3px 3px 0 0;
+  }
+  .tab:hover { color: var(--or-blue-dark); background: var(--or-panel); }
+  .tab[aria-selected="true"] {
+    color: var(--or-blue-dark);
+    font-weight: 700;
+  }
+  .tab[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -7px;
+    border-bottom: 3px solid var(--or-blue);
+  }
+  .edited {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--warn);
+    background: var(--warn-bg);
+    padding: 2px 7px;
+    border-radius: 3px;
+  }
+
+  textarea.write {
+    width: 100%;
+    min-height: 400px;
+    font: 13px/1.55 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    padding: 12px;
+    border: 1px solid var(--or-border-strong);
+    border-radius: 4px;
+    resize: vertical;
+    color: var(--or-fg);
+    background: #fff;
+  }
+
+  .lint {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    font-size: 12.5px;
+  }
+  .lint li {
+    padding: 6px 10px;
+    border-radius: 4px;
+    margin: 5px 0;
+    border-left: 3px solid transparent;
+  }
+  .lint li.warn { background: var(--warn-bg); color: var(--warn); border-left-color: #d9822b; }
+  .lint li.bad { background: var(--bad-bg); color: var(--bad); border-left-color: var(--bad); }
+  .lint li.info { background: var(--or-panel); color: var(--or-muted); border-left-color: var(--or-light-gray); }
+  .lint li code {
+    font-size: 12px;
+    color: var(--or-fg);
+    background: rgba(255, 255, 255, 0.75);
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+  .lint li ol { margin: 4px 0 0; padding-left: 20px; }
+
+  /* Rendered Markdown matching OpenReview */
+  .md {
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 1.58;
+    color: var(--or-fg);
+  }
   .md > :first-child { margin-top: 0; }
+  .md > :last-child { margin-bottom: 0; }
   .md p { margin: 0 0 10px; }
   .md ul, .md ol { margin: 0 0 10px; padding-left: 24px; }
-  .md li { margin: 2px 0; }
-  .md code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--soft); padding: 1px 4px; border-radius: 3px; }
-  .md pre { background: var(--soft); padding: 8px 10px; border-radius: 5px; overflow-x: auto; }
-  .md blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
-  .md .tbl { overflow-x: auto; margin: 0 0 12px; }
-  .md table { border-collapse: collapse; font-size: 13px; }
-  .md th, .md td { border: 1px solid var(--line); padding: 4px 9px; text-align: left; vertical-align: top; }
-  .md th { background: var(--soft); font-weight: 600; }
-  .md h1, .md h2, .md h3, .md h4 { font-size: 15px; margin: 12px 0 6px; }
-  @media (max-width: 560px) { .replies { margin-left: 4px; padding-left: 10px; } .note-head h1 { font-size: 19px; } }
+  .md li { margin: 3px 0; }
+  .md code {
+    font: 12.5px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--or-sandy);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+  .md pre {
+    background: var(--or-panel);
+    border: 1px solid #e6e3dc;
+    padding: 10px 12px;
+    border-radius: 4px;
+    overflow-x: auto;
+  }
+  .md pre code { background: transparent; padding: 0; }
+  .md blockquote {
+    margin: 0 0 10px;
+    padding: 4px 12px;
+    border-left: 3px solid var(--or-light-gray);
+    color: var(--or-muted);
+    background: var(--or-panel);
+  }
+  .md .tbl {
+    overflow-x: auto;
+    margin: 8px 0 12px;
+    max-width: 100%;
+  }
+  .md table {
+    border-collapse: collapse;
+    font-size: 13px;
+    background: #fff;
+    min-width: 280px;
+  }
+  .md th, .md td {
+    border: 1px solid #dcd9d0;
+    padding: 5px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .md th {
+    background: var(--or-panel);
+    font-weight: 700;
+    color: var(--or-blue-dark);
+  }
+  .md tbody tr:nth-child(even) { background: #fcfbf9; }
+  .md h1, .md h2, .md h3, .md h4 {
+    font-size: 15px;
+    color: var(--or-blue-dark);
+    margin: 14px 0 6px;
+  }
+
+  .or-footer {
+    border-top: 1px solid var(--or-border);
+    background: var(--or-panel);
+    color: var(--or-muted);
+    font-size: 12px;
+    padding: 14px 0;
+  }
+  .or-footer-inner {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  @media (max-width: 780px) {
+    .forum-summary-grid { grid-template-columns: 1fr; }
+    .or-nav-links { display: none; }
+  }
+  @media (max-width: 560px) {
+    .container { padding-left: 12px; padding-right: 12px; }
+    .note { padding: 12px 12px 10px; }
+    .replies { margin-left: 6px; padding-left: 10px; border-left-width: 2px; }
+    .or-pdf-tag { display: none; }
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.6/lib/marked.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&display=swap">
-<style id="or-look">
-  :root { --bg: #fffdfa; --fg: #333333; --muted: #616161; --line: rgba(0, 0, 0, 0.1); --soft: #efece3;
-    --accent: #3e6775; --reply: #c6c6c6; --bar: #8c1b13; --bar-fg: #ffffff; }
-  body { font-family: "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 14px; }
-  .note-head h1 { color: #2c3a4a; font-weight: 700; }
-  .note-h h3 { color: #2c3a4a; font-weight: 700; }
-  .fname { color: #8c1b13; font-weight: 700; }
-  .seg button[aria-pressed="true"] { background: #3e6775; }
-  .md a, details.how summary { color: #3e6775; }
-  .topbar span { opacity: .85; }
-</style>
 </head>
 <body>
-<header class="topbar"><div class="wrap"><b>Rebuttal preview</b><span>simulation, not the live site · rendered the way OpenReview renders Markdown fields</span></div></header>
-<main class="wrap">
+
+<header class="or-navbar">
+  <div class="container or-navbar-inner">
+    <div class="or-nav-left">
+      <a class="or-brand" href="#top"><strong>OpenReview</strong><span>.net</span></a>
+      <nav class="or-nav-links" aria-label="OpenReview navigation preview">
+        <span>All Venues</span>
+        <span>ACL Rolling Review</span>
+        <span>Author Console</span>
+      </nav>
+    </div>
+    <span class="or-sim-pill" title="Static preview simulating OpenReview's Markdown parser and 5,000-character limit">
+      <span class="or-sim-dot" aria-hidden="true"></span>
+      ARR Rebuttal Preview (Not Live Site)
+    </span>
+  </div>
+</header>
+
+<div class="or-breadcrumb-bar">
+  <div class="container or-breadcrumb-inner">
+    <div class="or-crumbs">
+      <span class="crumb-link">All Venues</span>
+      <span class="crumb-sep">/</span>
+      <span class="crumb-link">ACL</span>
+      <span class="crumb-sep">/</span>
+      <span class="crumb-link">ARR</span>
+      <span class="crumb-sep">/</span>
+      <span class="crumb-link">NAACL Cycle</span>
+      <span class="crumb-sep">/</span>
+      <span>Submission Forum</span>
+    </div>
+    <span class="or-cycle-badge">Author Rebuttal Stage</span>
+  </div>
+</div>
+
+<main class="forum container" id="top">
   <div id="banner" class="banner" hidden></div>
-  <section class="note-head">
-    <h1 id="paper-title"></h1>
-    <div class="meta">Anonymous Authors · NAACL submission · <span id="built"></span></div>
+
+  <section class="forum-note" aria-label="Submission header">
+    <div class="forum-title-row">
+      <h1 id="paper-title"></h1>
+      <span class="or-pdf-tag" aria-label="Submission format">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4 1h5.5L13 4.5V14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1zm5 1.5V5h2.5L9 2.5z"/></svg>
+        ARR Forum
+      </span>
+    </div>
+    <div class="forum-authors">Anonymous</div>
+    <div class="forum-meta">
+      <span class="meta-item">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 1v2H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-2V1h-1.5v2h-3V1H5zm-1.5 5h9v7.5h-9V6z"/></svg>
+        <span id="built"></span>
+      </span>
+      <span class="meta-item">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3C4.2 3 1.2 5.7 0.5 8c.7 2.3 3.7 5 7.5 5s6.8-2.7 7.5-5C14.8 5.7 11.8 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zm0-5A1.8 1.8 0 1 0 8 9.8 1.8 1.8 0 0 0 8 6.2z"/></svg>
+        Readers: Program Chairs, Senior Area Chairs, Area Chairs, Reviewers Assigned, Authors
+      </span>
+    </div>
+
+    <div class="forum-summary-grid">
+      <div class="or-meta-box">
+        <ul class="or-meta-list">
+          <li><strong>Venue:</strong> ACL Rolling Review (NAACL Submission Cycle)</li>
+          <li><strong>Submission Type:</strong> Long Paper (Double-Blind Review)</li>
+          <li><strong>Rebuttal Limit:</strong> 5,000 characters per official comment (JavaScript string length)</li>
+          <li><strong>Markdown Engine:</strong> <code>marked</code> v15 (<code>gfm: true, breaks: false</code>) + DOMPurify (matches OpenReview)</li>
+        </ul>
+      </div>
+      <div class="or-scores-box">
+        <div class="or-scores-head">
+          <span>Review Snapshot</span>
+          <span id="avg-score"></span>
+        </div>
+        <table class="or-scores-table" aria-label="Reviewer score summary">
+          <thead>
+            <tr><th>Reviewer</th><th>Overall</th><th>Sound.</th><th>Excite.</th><th>Conf.</th></tr>
+          </thead>
+          <tbody id="score-summary-body"></tbody>
+        </table>
+      </div>
+    </div>
+
     <details class="how">
-      <summary>How this preview works</summary>
+      <summary>How this OpenReview ARR preview works</summary>
       <ul>
-        <li>Markdown is rendered with the same library and options as OpenReview's site: <code>marked</code> 15 with <code>gfm: true, breaks: false</code> (a single line break does not start a new line), raw HTML shown as text, then DOMPurify.</li>
-        <li>The counter is JavaScript string length, the same unit as the 5,000-character limit.</li>
-        <li><b>Paste-ready</b>: the doc text with <code>- </code> on bullet lines and a blank line wherever two lines would otherwise run together. <b>Doc as-is</b>: the doc's paragraphs joined by single line breaks, with no fixes.</li>
-        <li>Open <b>Write</b> to edit, or paste your final text there straight from the doc to see exactly what OpenReview will receive. Edits stay in this browser only.</li>
-        <li>Not simulated: MathJax typesetting of <code>$…$</code> (flagged in the warnings instead) and OpenReview's exact fonts and colors.</li>
+        <li>Markdown is rendered with the same library and options as OpenReview's web client: <code>marked</code> 15 with <code>gfm: true, breaks: false</code> (single line breaks do not start a new line), raw HTML shown as text, then DOMPurify.</li>
+        <li>The character counter uses JavaScript string length—matching OpenReview's 5,000-character validation.</li>
+        <li><b>Paste-ready</b>: Google Doc text with <code>- </code> on bullet lines and blank lines where paragraphs/tables would otherwise merge. <b>Doc as-is</b>: raw paragraphs joined by single line breaks.</li>
+        <li>Switch any author response to <b>Write</b> to edit live or paste updated text. Edits persist in your browser's local storage only.</li>
+        <li>Note: MathJax typesetting of <code>$…$</code> is not simulated and is instead flagged in the linter warnings below each response.</li>
       </ul>
     </details>
   </section>
-  <div class="toolbar">
-    <span class="lbl">Source</span>
-    <span class="seg" role="group" aria-label="Source text">
-      <button type="button" data-mode="ready">Paste-ready</button>
-      <button type="button" data-mode="raw">Doc as-is</button>
-    </span>
-    <button type="button" class="small" id="toggle-reviews">Collapse reviews</button>
+
+  <div class="sticky-sentinel" aria-hidden="true"></div>
+  <section class="filter-controls" id="filter-bar" aria-label="Forum filter and preview controls">
+    <div class="fc-group">
+      <label class="fc-label" for="filter-type">Filter:</label>
+      <select id="filter-type" class="fc-select">
+        <option value="all">All Replies (Reviews &amp; Rebuttals)</option>
+        <option value="responses">Author Responses Only</option>
+        <option value="reviews">Official Reviews Only</option>
+      </select>
+    </div>
+    <div class="fc-group">
+      <span class="fc-label">Source:</span>
+      <span class="seg" role="group" aria-label="Source text">
+        <button type="button" data-mode="ready">Paste-ready</button>
+        <button type="button" data-mode="raw">Doc as-is</button>
+      </span>
+    </div>
+    <button type="button" class="or-btn" id="toggle-reviews">Collapse reviews</button>
     <span class="spacer"></span>
-    <span class="chips" id="chips"></span>
+    <div class="chips" id="chips" aria-label="Jump to author response"></div>
+  </section>
+
+  <div class="thread-heading">
+    <strong id="reply-count">7 Replies</strong>
+    <span>Click any response chip above to jump · Use <b>Write</b> to test edits</span>
   </div>
-  <section id="thread"></section>
+
+  <section id="thread" aria-label="Forum discussion thread"></section>
 </main>
+
+<footer class="or-footer">
+  <div class="container or-footer-inner">
+    <span>OpenReview ARR Rebuttal Preview · Local Formatting &amp; Character-Limit Simulator</span>
+    <span>Not affiliated with OpenReview.net · Edits are stored only in this browser</span>
+  </div>
+</footer>
+
 <script type="application/json" id="data">{"title": "LayCraft: Crafting Layout Patterns from Language Instructions and Design Rules", "built": "2026-11-30 12:30", "rev": "AHj4eMQe83", "scores": {"jPWX": {"Overall": "2.5 (Borderline Findings)", "Confidence": "4", "Soundness": "3", "Excitement": "2.5"}, "eRvy": {"Overall": "2.5 (Borderline Findings)", "Confidence": "3", "Soundness": "2.5", "Excitement": "2.5"}, "7evH": {"Overall": "3 (Findings)", "Confidence": "2", "Soundness": "3", "Excitement": "3"}}, "reviews": [{"id": "jPWX", "fields": [{"name": "Paper Summary", "md": "The paper proposes IDR2L: given a natural-language instruction with geometric requirements and a design rule set, generate a single-layer layout pattern satisfying both. LayCraftBench is built from one metal layer of the ICCAD 2019 chip. Rule sets (five minimum-value rules) come from k-means clustering of layout windows, and each instruction requests 1 to 6 of 14 categorical properties. Instructions come from LLM-proposed phrases and templates, filtered by three LLM judges (500 test requests). LayCraft pairs LLM modules (Planner, Scope Judge, Designer, Critic) with a deterministic Grader for DRC and property measurement. With Gemma 4 31B it reaches Success 0.662, against 0.558 for Magentic-One, the best of four code-writing baselines."}, {"name": "Summary Of Strengths", "md": "- Scoring is deterministic and uses the requirements recorded at construction, not the system's own plan (§3.2, l.261–266). Every property is measurable by code (Table 8), so no LLM judge is involved.\n- The benchmark is built with care: duplicate-aware splits, per-split phrase pools, and for every dev/test request a legal near-miss pattern violating exactly one requirement (l.877–895; Table 9), so legality alone is not enough. Judges come from other model families than the generators and evaluated systems (l.1024–1027).\n- The ablations (Tables 3, 4, 6, 12) agree: DRC-only checking lifts Legality to 0.982 but not Adherence, the plan supplies the adherence gain, and drawing records beat code on edit acceptance (0.311 vs 0.104). App. B's \"What is not guaranteed\" list is candid.\n- The numbers are internally consistent (e.g., per-difficulty Success recomposes to 331/500 = 0.662)."}, {"name": "Summary Of Weaknesses", "md": "- The baseline comparison mixes the framework with access to the evaluator. The Grader uses the same DRC checker as the evaluation (App. A, l.1057–1060), and the plan targets use the benchmark's own 14-property/41-category schema and thresholds, also returned as feedback (l.1147–1149); with a correct plan, the plan gap is the adherence check itself. The baselines have no stated access to either checker (§6.1). Without the Grader, Success is 0.430 (Table 4), and Designer-only gets 0.418 (Table 3), both below Magentic-One's 0.558; the Critic, the main addition beyond a plan-and-check loop, adds 3.2 pp. If LayCraft keeps a clear margin when the baselines can call the Grader as a tool, and against a matched-budget generate-and-check resampling baseline, I would raise my score. What turn and token limits did the baselines have (l.448–449)?\n- Plan accuracy is never measured. Gold requirements exist, so precision and recall of the planned targets and an oracle-plan upper bound are easy to compute; they would separate instruction understanding from geometric search. The Legality drop without the Scope Judge (0.954 to 0.724) suggests the Planner over-generates targets; how often? I am also not convinced the benchmark tests \"free-form instruction\" (l.570). Phrases are stripped of numbers, hedges, negation and degree words (l.924–932, 963–966), an instruction is kept only if all three LLM judges recover exactly its requirements (l.987–996), and no human checks naturalness or the phrase-to-category mapping, which favours language LLMs decode reliably. Plan-accuracy results would likely move my score up.\n- Success cannot distinguish generation from retrieval. Test rule sets are the training clusters' rule sets (l.869–872), and training patterns satisfy their own cluster's rules by construction (l.864–866), so the 144k training patterns are legal candidates whose properties can be measured offline. A parse-and-retrieve baseline could plausibly score high. Please report it, with novelty and diversity measures (distance to the nearest training pattern, diversity across samples per request); the qualification use case needs new patterns. The training split is otherwise unused.\n- Results seem to come from one run at temperature 1.0 (l.446–447), without variance estimates. The gap over Magentic-One (331 vs 279 successes) is probably real, but the Critic effect (3.2 pp, 16 requests) and the 5.0 pp Hard-subset difference (5 of 100), which back \"local repair provides greater benefits\" (l.517–521), are within binomial noise. Please add seeds or bootstrap CIs and paired tests such as McNemar.\n- All systems use one backbone, Gemma 4 31B. Magentic-One, MetaGPT and OWL were designed around stronger models and may be handicapped (OWL's Legality is 0.608 on Low requests but 0.787 on Medium). The limitations acknowledge this, but the claim about \"general multi-agent baselines\" (l.128–134) needs a second backbone to be credible.\n\nMinor points:\n\n- In Table 5, \"w/ NL plan\" has Legality 0.570, below Designer-only (0.738) and far below +Grader (0.982). If the Grader still runs DRC with legality-first selection, how can this happen? How are outputs selected and edits accepted in \"w/o Grader\"? Table 3's \"+Planner\" row equals Table 4's \"w/o Critic\" row, so it presumably includes the Scope Judge; please say so.\n- ChatPattern (Wang et al., 2024) already accepts natural-language requests, so the \"unexplored\" claim (l.175–177) should state the difference precisely. Generate-verify-repair with external deterministic verifiers is the LLM-Modulo pattern (Kambhampati et al., 2024), cited in the paper, so the novelty should be framed as the domain instantiation (drawing-record DSL, edit operations, scope pruning).\n- Agent prompts are missing, only the benchmark code and annotations are promised (l.611–613), not LayCraft, and baseline configurations are unspecified.\n- Tokens per success mixes cost with success rate. I estimate about 43.8k tokens per request for LayCraft, 55.6k for Magentic-One and 15.7k for OWL. Please report tokens per request, LLM calls, wall-clock and checker time."}, {"name": "Comments Suggestions And Typos", "md": "- §6.1: does the baselines' \"construction guide\" (l.450–451) include the Table 8 definitions and thresholds?\n- Was the dev set used to tune LayCraft's prompts or the pass limit T, and were the baselines tuned equally?\n- A per-property error breakdown (plan errors vs geometry errors) would help.\n- Figure 4 shows one Low-difficulty example; please add Hard and failure cases.\n- l.113: also give the absolute gain (10.4 pp).\n- Typos: \"qualitativue\" (l.564); Fig. 2 caption \"phrases them\" should be \"phrase them\"; \"would show how its generalizability\" (l.604)."}, {"name": "Limitations And Societal Impact", "md": "The Limitations section covers the single layer and chip, the single backbone and the lack of expert-written numeric instructions, and the Ethical Considerations section notes that outputs need full process DRC and engineer review. It should also state that the design rule sets are synthetic (cluster minima over five rule types, not process rules) and that the instructions were filtered to be decodable by LLMs and never validated by humans. Because LayCraft's verifier coincides with the evaluator, benchmark Success overstates performance when user intents fall outside the 14 measurable properties."}]}, {"id": "eRvy", "fields": [{"name": "Paper Summary", "md": "This paper study how to generate layout pattern from language instruction and design rule. Authors propose LayCraftBench, which has 14 geometry properties and deterministic evaluation. The method LayCraft change instruction into checkable plan, then generate structured drawing record and repair it with geometry feedback. On 500 test samples, it get 66.2% joint success, which is better than Magentic-One (55.8%). Main contribution is the new benchmark and a specific generation and verification workflow."}, {"name": "Summary Of Strengths", "md": "Task definition is very clear. Instruction following and design-rule legality are measure separately. Final evaluation use ground-truth benchmark requirements, not the model own plan.\u000b Benchmark construction is very careful. Duplicate patterns are group together before split. Rule sets come from training patterns, and phrase pools are separate across splits.\u000b Performance improvement is obvious on this benchmark. Joint success increase by 10.4% overall and 15% on Hard tasks."}, {"name": "Summary Of Weaknesses", "md": "The experiment not fully show where the improvement come from. Baselines generate KLayout code directly, while LayCraft use restricted representation and special geometry feedback. Table 5 discuss representation a bit, which is good. But we still don't know how a simple single-agent loop perform if given the same representation,\u000b The language instruction is not really \"free-form\" as claim. In Appendix A, instructions are build from fixed templates and phrase pools. Numbers, negation, and hedge words are all filter out. Although three-model validation is careful, it cannot prove the method work on real human-written language.\u000b Some ablations change multiple things at the same time. For example, natural-language-plan variant also remove measurable targets and skip Scope Judge. So we cannot say the big performance drop is only because of plan format."}, {"name": "Comments Suggestions And Typos", "md": "In Figure 4, authors say baseline fail to distribute metal evenly. However, the prompt only ask for medium-width wires, not spatial uniformity. It is unfair to judge baselines on requirements not in the prompt. Please check only the requested width property.\u000b Please clarify what checker tools and feedback the baselines can use. Also provide exact prompts, framework versions, and stopping budgets.\u000b Suggest to report per-property accuracy and show some typical planning failure cases."}]}, {"id": "7evH", "fields": [{"name": "Paper Summary", "md": "This paper introduces IDR2L, the task of generating a single-layer layout pattern that satisfies both a natural language instruction and a design rule set. The authors build LayCraftBench on the ICCAD 2019 benchmark. Its design rules are derived by clustering, and its instructions are synthesized from templates filled with categories of 14 geometric properties. The authors also propose LayCraft, an agentic framework. It first translates the instruction into a checkable plan, then generates structured drawing records, and finally uses deterministic DRC and property measurements to guide local repair and redrawing. With Gemma 4 31B, LayCraft achieves 10.4 pp higher Success than the strongest multi-agent baseline, while also requiring fewer tokens per success."}, {"name": "Summary Of Strengths", "md": "- The paper is well written, with clear figures and tables, and is easy to follow.\n- Controlling the geometric properties of an individual layout pattern through natural language is a meaningful direction for applying LLMs to EDA."}, {"name": "Summary Of Weaknesses", "md": "- The natural language instructions in the benchmark are fairly restricted and may differ from real engineering requirements. The design rules and layout data are also limited in realism and diversity.\n- All results are from Gemma 4 31B, run once at temperature 1.0, with no variance or confidence intervals across multiple runs.\n- All later generation and verification in LayCraft depend entirely on the initial checkable plan. If the Planner omits a requirement from the instruction, or the Scope Judge wrongly removes a necessary constraint, the Grader may not catch it. The paper itself acknowledges that no deterministic check compares the plan with the original instruction. Since the benchmark records the ground-truth requirements during construction, the authors could directly measure the accuracy of these two modules, but this analysis is missing."}, {"name": "Comments Suggestions And Typos", "md": "Suggestions: Please refer to the comments in the Weaknesses.\u000b Minor Issues:\u000b L564: \"qualitativue\" → \"qualitative\""}]}], "responses": {"General": {"raw": "Dear reviewers and AC,\nWe thank the reviewers (R1: jPWX, R2: eRvy, R3: 7evH) for their constructive feedback. Reviewers noted (1) the well-defined task with deterministic, measurable scoring (R1, R2), (2) the carefully built benchmark (R1, R2), and (3) the meaningful direction and clear writing (R3). We address shared concerns in G1-G4 (module accuracy, repeated runs and backbones, baseline settings, free-form instructions) and the rest, such as checker access and retrieval, in the individual responses.\n\n[G1] Accuracy of the Planner and Scope Judge [jPWX-W2, eRvy-C3, 7evH-W3]\nReviewers noted the accuracy of the Planner and the Scope Judge was never measured although each request has ground-truth requirements. (Since our current metrics don’t evaluate the accuracy of those two agents, we acknowledge that we missed the analysis of those two agents) Therefore, we now report the accuracy of the Planner/Scope Judge.\nAgainst the ground-truth requirements assigned to each instruction, the Planner's values fell in the instruction's assigned categories on 419/500 (83.8%) test requests. The Scope Judge retained all requested properties, given the initial plan from the Planner (781/781). This shows that the Scope Judge didn’t remove any requested property, thus no properties have been missed in the Grader.\n\n[G2] Repeated runs, variances, and a second backbone [jPWX-W4, jPWX-W5, 7evH-W2]\nReviewers asked for multiple runs, variance estimates and a second backbone. We agree that Table 1 relies on a single run with one backbone (Gemma 4 31B, temperature 1.0) and reports no variance. We therefore added two more runs with different seeds. Also, we added second backbone runs with Qwen 3.8 27B (non-thinking, T=0.7) on LayCraft and baselines.\nGemma 4 31B, three runs: Success 0.666 ± 0.012 (mean ± SD), 95% bootstrap CI [0.624, 0.706]\nQwen 3.8 27B, LayCraft: 0.588\nQwen 3.8 27B, baselines: Magentic-One 0.540, MetaGPT 0.224, Code-not-Canvas [[CnC]], OWL [[OWL]].\nLayCraft maintains its performance advantage over the baselines when tested with a second backbone.\n\n[G3] Baseline configurations [jPWX-W1, jPWX-W8, eRvy-C2]\nReviewers ask what turn and token limits the baselines had, what checker tools and feedback they could use, whether the construction guide includes the property definitions and thresholds, and whether the development set was used for tuning. We also agree that our description of the baseline settings was vague and lacked detail. We clarify them below and will add them to the paper.\nFeedback: whether the program ran, and the traceback. no design-rule or property checker.\nGuide: same construction guide, with all 14 properties, their category names and thresholds, but not the scorer's exact bounds.\nTuning: All agent prompts (LayCraft and baselines) were tuned on the dev set. Also, LayCraft's plan pruning and pass limit were chosen on the dev set.\nTable R1. Baseline configurations\n| Baseline | Framework | Cap | Decoding |\n-|-|-|-\n| Magentic-One | autogen-agentchat 0.7.5 | 30 turns | T = 1.0, top-p 0.95, top-k 64 |\n| MetaGPT | MetaGPT 1.0.0 | 5 rounds | same |\n| OWL | CAMEL Workforce | 20 tool iterations | same |\n| Code-not-Canvas | pyautogen 0.2.35 | 5 attempts × 3 rounds | same |\n\n[G4] Free-form instructions [jPWX-W2, eRvy-W2, 7evH-W1]\nReviewers point out that our LLM-based validation cannot show that LayCraft works on real human-written requests, since the instructions are composed from templates and phrase pools, with numbers, negation and hedges filtered out. We agree that the LayCraftBench instructions are template-based, not fully free-form and we will rephrase them in the paper. Collecting instructions that engineers write from real design requirements needs more expert annotators, and we leave it to future work.\nTo test LayCraft on real human-written instructions, we rewrote 30 Medium and 20 Hard requests from the test set manually without an LLM. (assisted by an expert engineer) These instructions are composed of real engineering language, without hedges and negation filtered. We tested LayCraft exactly as in Table 1, only changing to human written instructions.\n\nTable R2. Success on 50 human written instructions\n| Setting | All | Medium | Hard |\n-|-|-|-\n| LayCraft, original | 0.440 | 0.500 | 0.350 |\n| LayCraft, rewritten | 0.500 | 0.633 | 0.300 |\n\nLayCraft performs as well on the rewritten instructions as on the original instructions, with no change to the framework.\n\nWe sincerely believe these updates strengthen the paper and better convey the value of LayCraft and LayCraftBench to the ACL community.\n\nThank you very much, Authors", "ready": "Dear reviewers and AC,\n\nWe thank the reviewers (R1: jPWX, R2: eRvy, R3: 7evH) for their constructive feedback. Reviewers noted (1) the well-defined task with deterministic, measurable scoring (R1, R2), (2) the carefully built benchmark (R1, R2), and (3) the meaningful direction and clear writing (R3). We address shared concerns in G1-G4 (module accuracy, repeated runs and backbones, baseline settings, free-form instructions) and the rest, such as checker access and retrieval, in the individual responses.\n\n[G1] Accuracy of the Planner and Scope Judge [jPWX-W2, eRvy-C3, 7evH-W3]\n\nReviewers noted the accuracy of the Planner and the Scope Judge was never measured although each request has ground-truth requirements. (Since our current metrics don’t evaluate the accuracy of those two agents, we acknowledge that we missed the analysis of those two agents) Therefore, we now report the accuracy of the Planner/Scope Judge.\n\nAgainst the ground-truth requirements assigned to each instruction, the Planner's values fell in the instruction's assigned categories on 419/500 (83.8%) test requests. The Scope Judge retained all requested properties, given the initial plan from the Planner (781/781). This shows that the Scope Judge didn’t remove any requested property, thus no properties have been missed in the Grader.\n\n[G2] Repeated runs, variances, and a second backbone [jPWX-W4, jPWX-W5, 7evH-W2]\n\nReviewers asked for multiple runs, variance estimates and a second backbone. We agree that Table 1 relies on a single run with one backbone (Gemma 4 31B, temperature 1.0) and reports no variance. We therefore added two more runs with different seeds. Also, we added second backbone runs with Qwen 3.8 27B (non-thinking, T=0.7) on LayCraft and baselines.\n- Gemma 4 31B, three runs: Success 0.666 ± 0.012 (mean ± SD), 95% bootstrap CI [0.624, 0.706]\n- Qwen 3.8 27B, LayCraft: 0.588\n- Qwen 3.8 27B, baselines: Magentic-One 0.540, MetaGPT 0.224, Code-not-Canvas [[CnC]], OWL [[OWL]].\n\nLayCraft maintains its performance advantage over the baselines when tested with a second backbone.\n\n[G3] Baseline configurations [jPWX-W1, jPWX-W8, eRvy-C2]\n\nReviewers ask what turn and token limits the baselines had, what checker tools and feedback they could use, whether the construction guide includes the property definitions and thresholds, and whether the development set was used for tuning. We also agree that our description of the baseline settings was vague and lacked detail. We clarify them below and will add them to the paper.\n- Feedback: whether the program ran, and the traceback. no design-rule or property checker.\n- Guide: same construction guide, with all 14 properties, their category names and thresholds, but not the scorer's exact bounds.\n- Tuning: All agent prompts (LayCraft and baselines) were tuned on the dev set. Also, LayCraft's plan pruning and pass limit were chosen on the dev set.\n\nTable R1. Baseline configurations\n| Baseline | Framework | Cap | Decoding |\n-|-|-|-\n| Magentic-One | autogen-agentchat 0.7.5 | 30 turns | T = 1.0, top-p 0.95, top-k 64 |\n| MetaGPT | MetaGPT 1.0.0 | 5 rounds | same |\n| OWL | CAMEL Workforce | 20 tool iterations | same |\n| Code-not-Canvas | pyautogen 0.2.35 | 5 attempts × 3 rounds | same |\n\n[G4] Free-form instructions [jPWX-W2, eRvy-W2, 7evH-W1]\n\nReviewers point out that our LLM-based validation cannot show that LayCraft works on real human-written requests, since the instructions are composed from templates and phrase pools, with numbers, negation and hedges filtered out. We agree that the LayCraftBench instructions are template-based, not fully free-form and we will rephrase them in the paper. Collecting instructions that engineers write from real design requirements needs more expert annotators, and we leave it to future work.\n\nTo test LayCraft on real human-written instructions, we rewrote 30 Medium and 20 Hard requests from the test set manually without an LLM. (assisted by an expert engineer) These instructions are composed of real engineering language, without hedges and negation filtered. We tested LayCraft exactly as in Table 1, only changing to human written instructions.\n\nTable R2. Success on 50 human written instructions\n| Setting | All | Medium | Hard |\n-|-|-|-\n| LayCraft, original | 0.440 | 0.500 | 0.350 |\n| LayCraft, rewritten | 0.500 | 0.633 | 0.300 |\n\nLayCraft performs as well on the rewritten instructions as on the original instructions, with no change to the framework.\n\nWe sincerely believe these updates strengthen the paper and better convey the value of LayCraft and LayCraftBench to the ACL community.\n\nThank you very much, Authors"}, "jPWX": {"raw": "Dear reviewer jPWX,\nWe sincerely appreciate your valuable comments.\n[W1] Baselines with access to the Grader\nWe report the results of the baselines when they can call LayCraft's Grader as a tool, at a matched token budget. Since the Grader checks LayCraft’s own plan while the baselines produce no plans, each baseline receives a tool returning the DRC result and the measured value and category of LayCraft’s plan properties. \n(Each run is hard-capped at LayCraft's token use on the same request)\nTable R3. Success of baselines with checker access at a matched token budget\nMethod | Success\n-|-\nMagentic-One | 0.260\nMetaGPT | 0.262\nOWL | 0.482\nCode-not-Canvas | 0.442\nLayCraft | **0.662**\n\nAt the same budget, LayCraft still outperforms baselines even if the Grader is provided to the baselines.\n\n[W2] Plan accuracy and “free-form” instructions\nWe kindly refer the reviewer to G1 for plan accuracy and to G4 for the free-form claim, and answer the two remaining questions here.\nOracle-plan upper bound: with the assigned requirements given as the plan, Success rises from 0.662 to 0.790.\nOver-generation: the Planner proposes 10.2 targets per request, of which 1.6 were requested. The Scope Judge removes 97% of the unrequested ones and none of the requested; without it, Legality falls from 0.954 to 0.724.\n\n[W3] Parse-and-Retrieval compared to LayCraft, with novelty and diversity.\nTo show LayCraft scores higher than a parse-and-retrieval, we built a baseline which uses LayCraft's Planner to parse each request and returns the first training pattern that passes the design-rule check and meets every parsed requirement.\nSuccess: LayCraft scores higher, 0.662 against 0.570 for retrieval.\nNovelty: LayCraft's layouts have a larger distance to their nearest training pattern than training patterns have to each other (median 0.039 vs. 0.026) Distance is the cosine distance between DinoV3 features.\nDiversity: LayCraft achieves a score of 2.62 compared to 2.42 for Parse-and-Retrieve, demonstrating that LayCraft successfully generates novel and diverse patterns. We evaluated the diversity of layouts within the same Design Rule set using the method from DiffPattern.\n[W4 & W5] Multi runs with different seeds, paired tests and a second backbone.\nWe kindly refer the reviewer to [G2] for LayCraft results with different seeds, and second backbone (Qwen 3.8 27B) results. Regarding your remaining request, we have reported the paired test in Table R4.\n\nTable R4. Success gaps in pp, with 95% CI and McNemar counts\nComparison | Gaps [95% CI] | McNemar (LayCraft-only / other-only)\n-|-|-\nvs. Magentic-One | +10.4 [6.0, 14.8] | 92/40, p < 1e-5\nvs. MetaGPT | +14.2 [9.4, 18.8] | 110/39, p < 1e-8\nvs. OWL | +27.6 [23.0, 32.2] | 157/19, p < 1e-8\nvs. Code-not-Canvas | +39.4 [34.4, 44.2] | 217/20, p < 1e-8\nFull vs. w/o Critic | +3.2 [0.4, 6.0] | 33/17, p = 0.033\nFull vs. w/o Critic, Hard | +5.0 [−1.0, 11.0] | 8/3, p = 0.23\n\n\n\n[W6] Legality of “w/ NL plan” and Selection in “w/o Grader”\nSelection is legality-first in the NL-plan arm, too. The Legality drops because most of the NL plans state unrequested sizes or miss the layout size. As a result, 211 of 215 requests violated the layout size, never produced legal patterns. In “w/o Grader”, the last pass is accepted and Critic edits are incorporated without verification. Lastly, “+ Planner” row includes the Scope Judge, as you mentioned.\n\n[W7] ChatPattern and LLM-Modulo\nWe kindly refer the reviewer to Sec. 1 (L55-58) and Sec. 2 (L165-168, L175-177), where we cited ChatPattern (Wang et al., 2024). ChatPattern controls the size or diversity of pattern sets, not requirements on individual patterns. Also, ChatPattern maps requests onto the parameters of fixed tools which limits it to predefined instruction templates, while LayCraft also handles free form requests, as shown in [G4]. We agree that generate-verify-repair with external verifiers is the LLM-Modulo pattern, which we do not claim. Our contribution is bringing it to layout pattern generation, with the drawing-record DSL, edit operations and scope pruning. \n(We will state this explicitly.)\n\n[W8 & W9] Prompts, code, configurations and cost.\nWe kindly refer the reviewer to [G3] where we reported baseline configurations, and the agent prompts and inference codes will be released with the benchmark. Table R5 gives tokens LLM calls per request.\nTable R5. Tokens and LLM calls per request in Table 1 results\nMethod | Tokens | Calls\n-|-|-\nLayCraft | 43.8k | 12.4\nMagentic-One | 55.6k | 7.4\nMetaGPT | 77.9k | 9.6\nOWL | 15.7k | 4.2\nCode-not-Canvas | 41.2k | 8.0\n\n[C1-C6] Comments.\nGuide contents and development-set tuning are in [G3]. Property failures are reported in eRvy [C3]. We will add Hard and failure cases to Figure 4, the absolute gain (10.4 pp), and fix the typos.\n\n[L1] Limitations.", "ready": "Dear reviewer jPWX,\n\nWe sincerely appreciate your valuable comments.\n\n[W1] Baselines with access to the Grader\n\nWe report the results of the baselines when they can call LayCraft's Grader as a tool, at a matched token budget. Since the Grader checks LayCraft’s own plan while the baselines produce no plans, each baseline receives a tool returning the DRC result and the measured value and category of LayCraft’s plan properties. \n\n(Each run is hard-capped at LayCraft's token use on the same request)\n\nTable R3. Success of baselines with checker access at a matched token budget\nMethod | Success\n-|-\nMagentic-One | 0.260\nMetaGPT | 0.262\nOWL | 0.482\nCode-not-Canvas | 0.442\nLayCraft | **0.662**\n\nAt the same budget, LayCraft still outperforms baselines even if the Grader is provided to the baselines.\n\n[W2] Plan accuracy and “free-form” instructions\n\nWe kindly refer the reviewer to G1 for plan accuracy and to G4 for the free-form claim, and answer the two remaining questions here.\n- Oracle-plan upper bound: with the assigned requirements given as the plan, Success rises from 0.662 to 0.790.\n- Over-generation: the Planner proposes 10.2 targets per request, of which 1.6 were requested. The Scope Judge removes 97% of the unrequested ones and none of the requested; without it, Legality falls from 0.954 to 0.724.\n\n[W3] Parse-and-Retrieval compared to LayCraft, with novelty and diversity.\n\nTo show LayCraft scores higher than a parse-and-retrieval, we built a baseline which uses LayCraft's Planner to parse each request and returns the first training pattern that passes the design-rule check and meets every parsed requirement.\n- Success: LayCraft scores higher, 0.662 against 0.570 for retrieval.\n- Novelty: LayCraft's layouts have a larger distance to their nearest training pattern than training patterns have to each other (median 0.039 vs. 0.026) Distance is the cosine distance between DinoV3 features.\n- Diversity: LayCraft achieves a score of 2.62 compared to 2.42 for Parse-and-Retrieve, demonstrating that LayCraft successfully generates novel and diverse patterns. We evaluated the diversity of layouts within the same Design Rule set using the method from DiffPattern.\n\n[W4 & W5] Multi runs with different seeds, paired tests and a second backbone.\n\nWe kindly refer the reviewer to [G2] for LayCraft results with different seeds, and second backbone (Qwen 3.8 27B) results. Regarding your remaining request, we have reported the paired test in Table R4.\n\nTable R4. Success gaps in pp, with 95% CI and McNemar counts\nComparison | Gaps [95% CI] | McNemar (LayCraft-only / other-only)\n-|-|-\nvs. Magentic-One | +10.4 [6.0, 14.8] | 92/40, p < 1e-5\nvs. MetaGPT | +14.2 [9.4, 18.8] | 110/39, p < 1e-8\nvs. OWL | +27.6 [23.0, 32.2] | 157/19, p < 1e-8\nvs. Code-not-Canvas | +39.4 [34.4, 44.2] | 217/20, p < 1e-8\nFull vs. w/o Critic | +3.2 [0.4, 6.0] | 33/17, p = 0.033\nFull vs. w/o Critic, Hard | +5.0 [−1.0, 11.0] | 8/3, p = 0.23\n\n\n\n[W6] Legality of “w/ NL plan” and Selection in “w/o Grader”\n\nSelection is legality-first in the NL-plan arm, too. The Legality drops because most of the NL plans state unrequested sizes or miss the layout size. As a result, 211 of 215 requests violated the layout size, never produced legal patterns. In “w/o Grader”, the last pass is accepted and Critic edits are incorporated without verification. Lastly, “+ Planner” row includes the Scope Judge, as you mentioned.\n\n[W7] ChatPattern and LLM-Modulo\n\nWe kindly refer the reviewer to Sec. 1 (L55-58) and Sec. 2 (L165-168, L175-177), where we cited ChatPattern (Wang et al., 2024). ChatPattern controls the size or diversity of pattern sets, not requirements on individual patterns. Also, ChatPattern maps requests onto the parameters of fixed tools which limits it to predefined instruction templates, while LayCraft also handles free form requests, as shown in [G4]. We agree that generate-verify-repair with external verifiers is the LLM-Modulo pattern, which we do not claim. Our contribution is bringing it to layout pattern generation, with the drawing-record DSL, edit operations and scope pruning. \n\n(We will state this explicitly.)\n\n[W8 & W9] Prompts, code, configurations and cost.\n\nWe kindly refer the reviewer to [G3] where we reported baseline configurations, and the agent prompts and inference codes will be released with the benchmark. Table R5 gives tokens LLM calls per request.\n\nTable R5. Tokens and LLM calls per request in Table 1 results\nMethod | Tokens | Calls\n-|-|-\nLayCraft | 43.8k | 12.4\nMagentic-One | 55.6k | 7.4\nMetaGPT | 77.9k | 9.6\nOWL | 15.7k | 4.2\nCode-not-Canvas | 41.2k | 8.0\n\n[C1-C6] Comments.\n\nGuide contents and development-set tuning are in [G3]. Property failures are reported in eRvy [C3]. We will add Hard and failure cases to Figure 4, the absolute gain (10.4 pp), and fix the typos.\n\n[L1] Limitations."}, "eRvy": {"raw": "Dear reviewer eRvy,\nWe sincerely appreciate your valuable comments and efforts. We do our best to clarify each of the concerns carefully as follows.\n\n[W1] Missing single agent loop with the same representation.\nWe would like to clarify that this loop is already in Table 3 as the \"+Grader\" row (second row of Table R6). We will relabel these rows so the single-agent loop is clearly identifiable, in Table R6.\n\nTable R6. Ablations with the same representation\nMethod | Plan & Scope Judge | Looped runs | Critic | Legality | Adherence | Success\n-|-|-|-|-|-|-\nDesigner only (single draw) | ✗ | ✗ | ✗ | 0.738 | 0.530 | 0.418\nSingle-agent loop (\"+Grader\") | ✗ | ✓ | ✗ | 0.982 | 0.506 | 0.500\n\"w/o Planner\" | ✗ | ✓ | ✓ | 0.998 | 0.530 | 0.530\n\"w/o Critic\" | ✓ | ✓ | ✗ | 0.928 | 0.668 | 0.630\nLayCraft | ✓ | ✓ | ✓ | 0.954 | **0.684** | **0.662**\n\n(Short analysis!)\n\n[W2] Free-form instructions.\nWe kindly refer the reviewer to [G4] where we address this with 50 rewritten Medium and Hard requests, demonstrating that LayCraft achieves comparable performance to the template-based instructions.\n\n[W3] Disentangling the natural-language (NL) plan ablation.\nWe agree that Table 5's \"w/ NL plan\" ablation changes several factors at once (plan format, measurable targets, and skipping the Scope Judge). In response to your suggestion, we performed additional ablations to isolate the impact of individual parameters by varying a single factor per row.\n\nTable R7. Stepwise decomposition of the NL-plan ablation.\nPlan format | Scope Judge | Grader checks | Legality | Adherence | Success\n-|-|-|-|-|-\nNL plan | ✗ | DRC only | 0.570 | 0.518 | 0.282\nStructured JSON | ✗ | DRC only | 0.858 | 0.526 | 0.444\nStructured JSON | ✓ | DRC only | 0.982 | 0.586 | 0.578\nStructured JSON | ✗ | DRC + plan | 0.724 | 0.614 | 0.454\nStructured JSON | ✓ | DRC + plan | **0.954** | **0.684** | **0.662**\n\n(Short analysis!)\n\n[C1] Misleading explanation on Figure 4. We agree, and thank you for catching this. The request asks only for medium-width wires, so the caption should explain the baseline's failure by its wire width, not by uneven metal. In the revised paper, we will correct the caption and judge each system only on the requested property.\n[C2] Baseline checker tools, prompts, versions, and budgets. We would like to clarify that in Table 1 the baselines see only whether their program ran successfully and the traceback, with no design-rule or property checker. Framework versions, caps and decoding are in [G3] (Table R1), and the agent prompts and inference codes will be released with the benchmark.\n[C3] Per-property accuracy and typical planning failures. Following your suggestion, we report per-property accuracy in Table R8, then some typical planning failures. For each property, accuracy is computed as the fraction of the requests that specify the property in which the final layout satisfies it. Also, we attribute each failure to planning when the planned value is wrong or missing, and to drawing when the plan is correct but the layout misses it.\n\nTable R8. Per-property accuracy and error breakdown (5 properties of 14, with lowest accuracy)\nProperty | Accuracy | Planning errors | Drawing errors\n-|-|-|-\nSymmetry | 0.606 | 11 | 28\nWidth margin | 0.644 | 14 | 2\nWire width | 0.662 | 27 | 0\nWire length | 0.679 | 26 | 1\nSpatial uniformity | 0.727 | 4 | 23\n\nTable R8 supports three observations. First, failures concentrate on these five properties: the other nine are met on at least 80% of requests. Second, numeric ranges (wire width, wire length, width margin) fail almost only in planning. Third, arrangement properties (symmetry, spatial uniformity) fail mostly in drawing.\nWe show two typical failure cases, both on spatial uniformity. In a planning failure case, the request \"metal unevenly distributed\" asks for moderate uniformity, but the Planner set the target to clustered, so the Designer drew a clustered layout that fails the request. In a drawing failure case, the request asks for clustered metal and the plan states it correctly, but the final layout measures as moderate. (We will add both failure cases as qualitative examples.)", "ready": "Dear reviewer eRvy,\n\nWe sincerely appreciate your valuable comments and efforts. We do our best to clarify each of the concerns carefully as follows.\n\n[W1] Missing single agent loop with the same representation.\n\nWe would like to clarify that this loop is already in Table 3 as the \"+Grader\" row (second row of Table R6). We will relabel these rows so the single-agent loop is clearly identifiable, in Table R6.\n\nTable R6. Ablations with the same representation\nMethod | Plan & Scope Judge | Looped runs | Critic | Legality | Adherence | Success\n-|-|-|-|-|-|-\nDesigner only (single draw) | ✗ | ✗ | ✗ | 0.738 | 0.530 | 0.418\nSingle-agent loop (\"+Grader\") | ✗ | ✓ | ✗ | 0.982 | 0.506 | 0.500\n\"w/o Planner\" | ✗ | ✓ | ✓ | 0.998 | 0.530 | 0.530\n\"w/o Critic\" | ✓ | ✓ | ✗ | 0.928 | 0.668 | 0.630\nLayCraft | ✓ | ✓ | ✓ | 0.954 | **0.684** | **0.662**\n\n(Short analysis!)\n\n[W2] Free-form instructions.\n\nWe kindly refer the reviewer to [G4] where we address this with 50 rewritten Medium and Hard requests, demonstrating that LayCraft achieves comparable performance to the template-based instructions.\n\n[W3] Disentangling the natural-language (NL) plan ablation.\n\nWe agree that Table 5's \"w/ NL plan\" ablation changes several factors at once (plan format, measurable targets, and skipping the Scope Judge). In response to your suggestion, we performed additional ablations to isolate the impact of individual parameters by varying a single factor per row.\n\nTable R7. Stepwise decomposition of the NL-plan ablation.\nPlan format | Scope Judge | Grader checks | Legality | Adherence | Success\n-|-|-|-|-|-\nNL plan | ✗ | DRC only | 0.570 | 0.518 | 0.282\nStructured JSON | ✗ | DRC only | 0.858 | 0.526 | 0.444\nStructured JSON | ✓ | DRC only | 0.982 | 0.586 | 0.578\nStructured JSON | ✗ | DRC + plan | 0.724 | 0.614 | 0.454\nStructured JSON | ✓ | DRC + plan | **0.954** | **0.684** | **0.662**\n\n(Short analysis!)\n\n[C1] Misleading explanation on Figure 4. We agree, and thank you for catching this. The request asks only for medium-width wires, so the caption should explain the baseline's failure by its wire width, not by uneven metal. In the revised paper, we will correct the caption and judge each system only on the requested property.\n\n[C2] Baseline checker tools, prompts, versions, and budgets. We would like to clarify that in Table 1 the baselines see only whether their program ran successfully and the traceback, with no design-rule or property checker. Framework versions, caps and decoding are in [G3] (Table R1), and the agent prompts and inference codes will be released with the benchmark.\n\n[C3] Per-property accuracy and typical planning failures. Following your suggestion, we report per-property accuracy in Table R8, then some typical planning failures. For each property, accuracy is computed as the fraction of the requests that specify the property in which the final layout satisfies it. Also, we attribute each failure to planning when the planned value is wrong or missing, and to drawing when the plan is correct but the layout misses it.\n\nTable R8. Per-property accuracy and error breakdown (5 properties of 14, with lowest accuracy)\nProperty | Accuracy | Planning errors | Drawing errors\n-|-|-|-\nSymmetry | 0.606 | 11 | 28\nWidth margin | 0.644 | 14 | 2\nWire width | 0.662 | 27 | 0\nWire length | 0.679 | 26 | 1\nSpatial uniformity | 0.727 | 4 | 23\n\nTable R8 supports three observations. First, failures concentrate on these five properties: the other nine are met on at least 80% of requests. Second, numeric ranges (wire width, wire length, width margin) fail almost only in planning. Third, arrangement properties (symmetry, spatial uniformity) fail mostly in drawing.\n\nWe show two typical failure cases, both on spatial uniformity. In a planning failure case, the request \"metal unevenly distributed\" asks for moderate uniformity, but the Planner set the target to clustered, so the Designer drew a clustered layout that fails the request. In a drawing failure case, the request asks for clustered metal and the plan states it correctly, but the final layout measures as moderate. (We will add both failure cases as qualitative examples.)"}, "7evH": {"raw": "Dear reviewer 7evH,\nWe sincerely appreciate your valuable comments and efforts. We do our best to clarify each of the concerns carefully as follows:\n\n[W1] Realism of instructions, design rules and layout data.\nWe agree with the reviewer's point regarding the lack of realism on our instructions, design rules, and layout data. The natural language instructions and layout data were restricted and less diverse due to the lack of expert annotators and publicly available layout pattern datasets. Furthermore, the design rules were deliberately simplified to first build a robust, usable framework for layout pattern generation before extending to more complex and realistic design rule decks. \nBoth the instruction dataset and rule sets can be extended in future work, as our proposed construction pipeline can be directly applied to generate less restricted instructions and more complex design rules by simply adding more properties. Also, LayCraft is already robust to more flexible, free-form inputs, as demonstrated by the evaluation on 50 human-written instructions in [G4].\n\n[W2] One backbone, one run only without variance\nWe agree and kindly refer the reviewer to [G2], where we reported LayCraft results with different seeds and the second backbone Qwen 3.8 27B.\n\n[W3] Accuracy of the Planner and Scope Judge.\nWe acknowledge that we missed the analysis of the two modules, therefore reported both module accuracies in [G1]. We included the response here as well, for completeness.\nAgainst the ground-truth requirements assigned to each instruction, the Planner's values fell in the instruction's assigned categories on 419/500 (83.8%) test requests. The Scope Judge retained all requested properties, given the initial plan from the Planner (781/781). This shows that the Scope Judge didn’t remove any requested property, thus no properties have been missed in the Grader.\n\n[C1] Typo. Thank you. We will fix \"qualitativue\" at L564.", "ready": "Dear reviewer 7evH,\n\nWe sincerely appreciate your valuable comments and efforts. We do our best to clarify each of the concerns carefully as follows:\n\n[W1] Realism of instructions, design rules and layout data.\n\nWe agree with the reviewer's point regarding the lack of realism on our instructions, design rules, and layout data. The natural language instructions and layout data were restricted and less diverse due to the lack of expert annotators and publicly available layout pattern datasets. Furthermore, the design rules were deliberately simplified to first build a robust, usable framework for layout pattern generation before extending to more complex and realistic design rule decks. \n\nBoth the instruction dataset and rule sets can be extended in future work, as our proposed construction pipeline can be directly applied to generate less restricted instructions and more complex design rules by simply adding more properties. Also, LayCraft is already robust to more flexible, free-form inputs, as demonstrated by the evaluation on 50 human-written instructions in [G4].\n\n[W2] One backbone, one run only without variance\n\nWe agree and kindly refer the reviewer to [G2], where we reported LayCraft results with different seeds and the second backbone Qwen 3.8 27B.\n\n[W3] Accuracy of the Planner and Scope Judge.\n\nWe acknowledge that we missed the analysis of the two modules, therefore reported both module accuracies in [G1]. We included the response here as well, for completeness.\n\nAgainst the ground-truth requirements assigned to each instruction, the Planner's values fell in the instruction's assigned categories on 419/500 (83.8%) test requests. The Scope Judge retained all requested properties, given the initial plan from the Planner (781/781). This shows that the Scope Judge didn’t remove any requested property, thus no properties have been missed in the Grader.\n\n[C1] Typo. Thank you. We will fix \"qualitativue\" at L564."}}}</script>
 <script>
 (function () {
@@ -147,6 +964,7 @@
   var ALLOWED = ["h1","h2","h3","h4","h5","h6","p","div","span","blockquote","pre","hr","section","article","header","footer","figure","figcaption","details","summary","a","b","i","em","strong","u","s","strike","del","ins","sub","sup","small","mark","code","kbd","samp","var","abbr","cite","q","br","wbr","ul","ol","li","dl","dt","dd","table","thead","tbody","tfoot","tr","th","td","caption","colgroup","col","img"];
   var ORDER = ["General"].concat(DATA.reviews.map(function (r) { return r.id; }));
   var SCORE_NAMES = { Overall: "Overall Assessment" };
+  var EYE_SVG = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 3C4.2 3 1.2 5.7 0.5 8c.7 2.3 3.7 5 7.5 5s6.8-2.7 7.5-5C14.8 5.7 11.8 3 8 3zm0 8.2A3.2 3.2 0 1 1 8 4.8a3.2 3.2 0 0 1 0 6.4zm0-5A1.8 1.8 0 1 0 8 9.8 1.8 1.8 0 0 0 8 6.2z"/></svg>';
 
   var store = {};
   try { store = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { store = {}; }
@@ -175,6 +993,7 @@
     b.hidden = false;
     b.textContent = "The Markdown renderer did not load (are you offline?). Text is shown unrendered; counts are still correct.";
   }
+
   function fill(el, md) {
     el.innerHTML = render(md);
     el.querySelectorAll("table").forEach(function (t) {
@@ -246,31 +1065,53 @@
       ul.appendChild(li);
     });
     var chip = document.getElementById("chip-" + id);
-    chip.textContent = (id === "General" ? "General" : id) + " " + n.toLocaleString();
+    chip.textContent = (id === "General" ? "General" : "R-" + id) + " · " + n.toLocaleString();
     chip.className = "chip " + levelOf(n);
   }
 
-  function commentCard(id, toWhom) {
+  function commentCard(id, toWhom, isGeneral) {
     var a = document.createElement("article");
-    a.className = "note comment"; a.id = "resp-" + id;
+    a.className = "note comment" + (isGeneral ? " general-comment" : "");
+    a.id = "resp-" + id;
+    var title = id === "General" ? "General Response to Area Chair and Reviewers" : "Author Response to Reviewer " + esc(id);
     a.innerHTML =
-      '<div class="note-h"><h3>' + (id === "General" ? "General Response" : "Response to Reviewer " + esc(id)) + '</h3>' +
-      '<span class="left"></span><span class="counter"></span></div>' +
-      '<div class="sig">Official Comment by <i>Authors</i> · ' + esc(toWhom) + '</div>' +
-      '<div class="tabs" role="tablist">' +
-        '<button type="button" class="tab" role="tab" data-tab="preview" aria-selected="true">Preview</button>' +
-        '<button type="button" class="tab" role="tab" data-tab="write" aria-selected="false">Write</button>' +
-        '<span class="spacer"></span><span class="edited" hidden>edited here, not in the doc</span>' +
-        '<button type="button" class="small copy">Copy text</button>' +
-        '<button type="button" class="small reset" hidden>Reset to doc</button>' +
+      '<div class="note-header">' +
+        '<div class="note-title-wrap">' +
+          '<button type="button" class="twisty" aria-label="Collapse comment" aria-expanded="true">−</button>' +
+          '<h3 class="note-title">' + title + '</h3>' +
+          '<span class="or-type-badge comment-badge">Official Comment</span>' +
+        '</div>' +
+        '<div class="counter-group"><span class="left"></span><span class="counter"></span></div>' +
       '</div>' +
-      '<div class="field"><span class="fname">Comment:</span>' +
-        '<div class="md preview"></div>' +
-        '<textarea class="write" hidden spellcheck="true" aria-label="Response text"></textarea>' +
+      '<div class="note-meta-bar">' +
+        '<span>Official Comment by <span class="sig-author">Authors</span> · ' + esc(toWhom) + '</span>' +
+        '<span class="readers">' + EYE_SVG + ' Readers: Program Chairs, Area Chairs, Reviewers, Authors</span>' +
       '</div>' +
-      '<ul class="lint"></ul>';
+      '<div class="note-body">' +
+        '<div class="tabs-bar">' +
+          '<div class="tablist" role="tablist" aria-label="Response view mode">' +
+            '<button type="button" class="tab" role="tab" data-tab="preview" aria-selected="true">Preview</button>' +
+            '<button type="button" class="tab" role="tab" data-tab="write" aria-selected="false">Write</button>' +
+          '</div>' +
+          '<span class="spacer"></span>' +
+          '<span class="edited" hidden>edited locally</span>' +
+          '<button type="button" class="or-btn copy">Copy text</button>' +
+          '<button type="button" class="or-btn reset" hidden>Reset to doc</button>' +
+        '</div>' +
+        '<div class="field"><span class="fname">Comment:</span>' +
+          '<div class="md preview"></div>' +
+          '<textarea class="write" hidden spellcheck="true" aria-label="Response text"></textarea>' +
+        '</div>' +
+        '<ul class="lint"></ul>' +
+      '</div>';
+
     var ta = a.querySelector("textarea");
     ta.value = textOf(id);
+    a.querySelector(".twisty").addEventListener("click", function (e) {
+      var c = a.classList.toggle("collapsed");
+      e.currentTarget.textContent = c ? "+" : "−";
+      e.currentTarget.setAttribute("aria-expanded", String(!c));
+    });
     a.querySelectorAll(".tab").forEach(function (t) {
       t.addEventListener("click", function () {
         var w = t.dataset.tab === "write";
@@ -285,10 +1126,10 @@
     });
     a.querySelector(".copy").addEventListener("click", function (ev) {
       var btn = ev.currentTarget, txt = textOf(id);
-      var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy text"; }, 1400); };
+      var done = function () { btn.textContent = "Copied!"; setTimeout(function () { btn.textContent = "Copy text"; }, 1400); };
       var fallback = function () {
         var wasHidden = ta.hidden; ta.hidden = false; ta.focus(); ta.select();
-        try { document.execCommand("copy"); done(); } catch (e) { btn.textContent = "Select the text in Write and copy"; }
+        try { document.execCommand("copy"); done(); } catch (e) { btn.textContent = "Select text in Write"; }
         ta.hidden = wasHidden;
       };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
@@ -298,52 +1139,118 @@
   }
 
   function reviewCard(rv) {
+    var wrap = document.createElement("div");
+    wrap.className = "thread-block review-thread";
+    wrap.id = "rev-" + rv.id;
+
     var a = document.createElement("article");
     a.className = "note review";
     var sc = DATA.scores[rv.id] || {};
+    var overallNum = String(sc.Overall || "").split(" ")[0];
     var html =
-      '<div class="note-h"><button type="button" class="twisty" aria-label="Collapse review">▾</button>' +
-      '<h3>Official Review by Reviewer ' + esc(rv.id) + '</h3></div>' +
-      '<div class="sig">Official Review by <i>Reviewer ' + esc(rv.id) + '</i></div><div class="body">';
+      '<div class="note-header">' +
+        '<div class="note-title-wrap">' +
+          '<button type="button" class="twisty" aria-label="Collapse review" aria-expanded="true">−</button>' +
+          '<h3 class="note-title">Official Review of Submission by Reviewer ' + esc(rv.id) + '</h3>' +
+          '<span class="or-type-badge review-badge">Official Review</span>' +
+        '</div>' +
+        '<div class="review-quick-scores">' +
+          (overallNum ? '<span class="score-pill">Overall: ' + esc(overallNum) + '</span>' : '') +
+          (sc.Confidence ? '<span class="score-pill">Conf: ' + esc(sc.Confidence) + '</span>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="note-meta-bar">' +
+        '<span>Official Review by <span class="sig-author">Reviewer ' + esc(rv.id) + '</span></span>' +
+        '<span class="readers">' + EYE_SVG + ' Readers: Program Chairs, Senior Area Chairs, Area Chairs, Reviewers Submitted, Authors</span>' +
+      '</div>' +
+      '<div class="note-body">';
+
     rv.fields.forEach(function (f) {
       html += '<div class="field"><span class="fname">' + esc(f.name) + ':</span><div class="md" data-md="1"></div></div>';
     });
-    html += '<div class="score-line">' + Object.keys(sc).map(function (k) {
-      return '<span><b>' + esc(SCORE_NAMES[k] || k) + ':</b> ' + esc(sc[k]) + '</span>';
+    html += '<div class="score-block">' + Object.keys(sc).map(function (k) {
+      return '<span class="s-item"><b>' + esc(SCORE_NAMES[k] || k) + ':</b> ' + esc(sc[k]) + '</span>';
     }).join("") + '</div></div>';
+
     a.innerHTML = html;
     var slots = a.querySelectorAll('[data-md="1"]');
     rv.fields.forEach(function (f, i) { fill(slots[i], f.md); });
     a.querySelector(".twisty").addEventListener("click", function (e) {
       var c = a.classList.toggle("collapsed");
-      e.currentTarget.textContent = c ? "▸" : "▾";
+      e.currentTarget.textContent = c ? "+" : "−";
+      e.currentTarget.setAttribute("aria-expanded", String(!c));
     });
-    var rep = document.createElement("div"); rep.className = "replies";
-    rep.appendChild(commentCard(rv.id, "replying to Reviewer " + rv.id));
-    var wrap = document.createElement("div");
-    wrap.appendChild(a); wrap.appendChild(rep);
+
+    var rep = document.createElement("div");
+    rep.className = "replies";
+    rep.appendChild(commentCard(rv.id, "replying to Official Review by Reviewer " + rv.id, false));
+    wrap.appendChild(a);
+    wrap.appendChild(rep);
     return wrap;
   }
 
+  /* Populate Header & ARR Review Snapshot Table */
   document.getElementById("paper-title").textContent = DATA.title;
-  document.getElementById("built").textContent = "built from the Google Doc " + DATA.built + " (rev " + DATA.rev + "…)";
+  document.getElementById("built").textContent = "Preview synced " + DATA.built + " (Google Doc rev " + DATA.rev + "…)";
+
+  var scoreTbody = document.getElementById("score-summary-body");
+  var overallNums = [];
+  DATA.reviews.forEach(function (rv) {
+    var sc = DATA.scores[rv.id] || {};
+    var num = parseFloat(String(sc.Overall || ""));
+    if (!isNaN(num)) overallNums.push(num);
+    var tr = document.createElement("tr");
+    tr.innerHTML =
+      '<td><span class="rev-id" data-jump="rev-' + esc(rv.id) + '">Reviewer ' + esc(rv.id) + '</span></td>' +
+      '<td>' + esc(sc.Overall || "–") + '</td>' +
+      '<td>' + esc(sc.Soundness || "–") + '</td>' +
+      '<td>' + esc(sc.Excitement || "–") + '</td>' +
+      '<td>' + esc(sc.Confidence || "–") + '</td>';
+    tr.querySelector(".rev-id").addEventListener("click", function () {
+      var target = document.getElementById("rev-" + rv.id);
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    scoreTbody.appendChild(tr);
+  });
+  if (overallNums.length) {
+    var avg = overallNums.reduce(function (a, b) { return a + b; }, 0) / overallNums.length;
+    document.getElementById("avg-score").textContent = "Avg Overall: " + avg.toFixed(2);
+  }
+
+  /* Populate Response Chips */
   var chips = document.getElementById("chips");
   ORDER.forEach(function (id) {
-    var c = document.createElement("span"); c.id = "chip-" + id; c.className = "chip"; c.title = "Jump to this response";
-    c.tabIndex = 0; c.setAttribute("role", "button");
+    var c = document.createElement("span");
+    c.id = "chip-" + id;
+    c.className = "chip";
+    c.title = "Jump to " + (id === "General" ? "General Response" : "Response to Reviewer " + id);
+    c.tabIndex = 0;
+    c.setAttribute("role", "button");
     var jump = function () {
       var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      document.getElementById("resp-" + id).scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+      var el = document.getElementById("resp-" + id);
+      if (el) {
+        if (el.classList.contains("collapsed")) el.querySelector(".twisty").click();
+        el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+      }
     };
     c.addEventListener("click", jump);
     c.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jump(); } });
     chips.appendChild(c);
   });
+
+  /* Build Thread */
   var thread = document.getElementById("thread");
-  thread.appendChild(commentCard("General", "to the Area Chair and all reviewers"));
+  var genWrap = document.createElement("div");
+  genWrap.className = "thread-block general-thread";
+  genWrap.appendChild(commentCard("General", "to the Area Chair and all reviewers", true));
+  thread.appendChild(genWrap);
   DATA.reviews.forEach(function (rv) { thread.appendChild(reviewCard(rv)); });
   ORDER.forEach(update);
 
+  document.getElementById("reply-count").textContent = (DATA.reviews.length + ORDER.length) + " Replies (" + DATA.reviews.length + " Official Reviews · " + ORDER.length + " Author Responses)";
+
+  /* Source Mode Toggle */
   function setMode(m) {
     mode = m; store.__mode = m; save();
     document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === m)); });
@@ -355,15 +1262,43 @@
   document.querySelectorAll(".seg button").forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
   setMode(mode);
 
+  /* Collapse / Expand Reviews */
   var collapsedAll = false;
   document.getElementById("toggle-reviews").addEventListener("click", function (e) {
     collapsedAll = !collapsedAll;
     document.querySelectorAll(".note.review").forEach(function (n) {
       n.classList.toggle("collapsed", collapsedAll);
-      n.querySelector(".twisty").textContent = collapsedAll ? "▸" : "▾";
+      var tw = n.querySelector(".twisty");
+      tw.textContent = collapsedAll ? "+" : "−";
+      tw.setAttribute("aria-expanded", String(!collapsedAll));
     });
     e.currentTarget.textContent = collapsedAll ? "Expand reviews" : "Collapse reviews";
   });
+
+  /* Filter Replies (All / Author Responses Only / Official Reviews Only) */
+  document.getElementById("filter-type").addEventListener("change", function (e) {
+    var val = e.target.value;
+    document.querySelectorAll(".note.review").forEach(function (el) {
+      el.hidden = (val === "responses");
+    });
+    document.querySelectorAll(".replies, .general-thread").forEach(function (el) {
+      el.hidden = (val === "reviews");
+    });
+    document.querySelectorAll(".replies").forEach(function (el) {
+      el.style.marginLeft = (val === "responses") ? "0" : "";
+      el.style.paddingLeft = (val === "responses") ? "0" : "";
+      el.style.borderLeft = (val === "responses") ? "0" : "";
+    });
+  });
+
+  /* State-aware sticky filter bar shadow */
+  var sentinel = document.querySelector(".sticky-sentinel");
+  var bar = document.getElementById("filter-bar");
+  if ("IntersectionObserver" in window && sentinel && bar) {
+    new IntersectionObserver(function (entries) {
+      bar.classList.toggle("is-stuck", !entries[0].isIntersecting);
+    }, { threshold: 0 }).observe(sentinel);
+  }
 })();
 </script>
 </body>
