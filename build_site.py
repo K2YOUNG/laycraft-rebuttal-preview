@@ -18,6 +18,9 @@ EXPORT_URL = "https://docs.google.com/document/d/%s/export?format=html" % DOC_ID
 TITLE = "LayCraft: Crafting Layout Patterns from Language Instructions and Design Rules"
 REVIEWERS = ["jPWX", "eRvy", "7evH"]
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Apps Script web app (Feedback.gs) that stores comments and suggested edits in a separate Sheet.
+# Empty = the page shows no feedback UI.
+FEEDBACK_URL = ""
 KST = datetime.timezone(datetime.timedelta(hours=9))
 
 
@@ -264,7 +267,11 @@ def main():
         fail("parse failed: %r" % (ex,))
     sanity(data)
 
-    sha = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    tpl = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
+    assert "__DATA__" in tpl and "__FEEDBACK_URL__" in tpl
+    tpl = tpl.replace("__FEEDBACK_URL__", FEEDBACK_URL)
+    # The page changes when the Doc text or the template changes, so both go into the version hash.
+    sha = hashlib.sha256((json.dumps(data, sort_keys=True, ensure_ascii=False) + tpl).encode("utf-8")).hexdigest()
     vpath = os.path.join(HERE, "version.json")
     old = json.load(open(vpath)) if os.path.exists(vpath) else {}
     if old.get("sha") == sha and not force:
@@ -273,8 +280,6 @@ def main():
     data["built"] = datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
     data["rev"] = sha[:10]
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-    tpl = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
-    assert "__DATA__" in tpl
     open(os.path.join(HERE, "index.html"), "w", encoding="utf-8").write(tpl.replace("__DATA__", blob))
     json.dump(dict(sha=sha, built=data["built"]), open(vpath, "w"))
     for k, v in data["responses"].items():

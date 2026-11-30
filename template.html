@@ -819,6 +819,36 @@
     .replies { margin-left: 6px; padding-left: 10px; border-left-width: 2px; }
     .or-pdf-tag { display: none; }
   }
+
+  /* Feedback inbox (suggested edits and comments, stored outside the Google Doc) */
+  .fb-login {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    margin: 0 0 14px; padding: 10px 12px; font-size: 13px;
+    background: var(--or-blue-soft); border: 1px solid var(--or-border); border-radius: 4px;
+  }
+  .fb-login input { font: inherit; padding: 3px 6px; border: 1px solid var(--or-border-strong); border-radius: 3px; min-width: 0; }
+  .fb-login .fb-msg { color: var(--or-muted); }
+  .fb { margin-top: 12px; border-top: 1px dashed var(--or-border-strong); padding-top: 10px; font-size: 13px; }
+  .fb h4 { margin: 0 0 6px; font-size: 13px; color: var(--or-blue-dark); }
+  .fb-list { list-style: none; margin: 0 0 10px; padding: 0; }
+  .fb-item { border: 1px solid var(--or-border); border-radius: 4px; padding: 7px 9px; margin: 0 0 6px; background: var(--or-surface); }
+  .fb-item.done { opacity: .6; }
+  .fb-meta { color: var(--or-muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .fb-meta b { color: var(--or-fg); }
+  .fb-tag { font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--or-panel); border: 1px solid var(--or-border); }
+  .fb-tag.edit { background: var(--or-red-soft); }
+  .fb-quote { margin: 5px 0; padding: 2px 8px; border-left: 3px solid var(--or-light-gray); color: var(--or-muted); white-space: pre-wrap; }
+  .fb-text { white-space: pre-wrap; margin: 4px 0 0; }
+  .fb-diff { white-space: pre-wrap; font-size: 12.5px; line-height: 1.5; margin-top: 6px; padding: 6px 8px; background: var(--or-panel); border-radius: 3px; overflow-wrap: anywhere; }
+  .fb-diff ins { background: #dcefdc; text-decoration: none; }
+  .fb-diff del { background: #f6d8d5; }
+  .fb-diff .gap { color: var(--or-muted); }
+  .fb-form textarea { width: 100%; min-height: 64px; font: inherit; padding: 6px 8px; border: 1px solid var(--or-border-strong); border-radius: 3px; resize: vertical; box-sizing: border-box; }
+  .fb-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+  .fb-actions .fb-status { color: var(--or-muted); }
+  .fb-pending-quote { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 6px; }
+  .fb-pending-quote .fb-quote { flex: 1; margin: 0; }
+  .fb-hint { color: var(--or-muted); font-size: 12px; margin: 0 0 6px; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.6/lib/marked.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
@@ -950,7 +980,7 @@
 <footer class="or-footer">
   <div class="container or-footer-inner">
     <span>OpenReview ARR Rebuttal Preview · Local Formatting &amp; Character-Limit Simulator</span>
-    <span>Not affiliated with OpenReview.net · Edits are stored only in this browser</span>
+    <span>Not affiliated with OpenReview.net · Write-tab edits stay in this browser until you send them to the authors</span>
   </div>
 </footer>
 
@@ -1053,6 +1083,7 @@
     var edited = store[id] != null;
     card.querySelector(".edited").hidden = !edited;
     card.querySelector(".reset").hidden = !edited;
+    card.querySelector(".fb-send-edit").disabled = !edited;
     var ul = card.querySelector(".lint"); ul.innerHTML = "";
     lint(md).forEach(function (w) {
       var li = document.createElement("li"); li.className = w.lvl;
@@ -1103,6 +1134,20 @@
           '<textarea class="write" hidden spellcheck="true" aria-label="Response text"></textarea>' +
         '</div>' +
         '<ul class="lint"></ul>' +
+        '<div class="fb" hidden>' +
+          '<h4>Feedback for the authors <span class="fb-count"></span></h4>' +
+          '<ul class="fb-list"></ul>' +
+          '<div class="fb-form">' +
+            '<p class="fb-hint">Select text in the response above to quote it in your comment. To suggest wording, edit in the Write tab and press “Send my edit”.</p>' +
+            '<div class="fb-pending-quote" hidden><div class="fb-quote"></div><button type="button" class="or-btn fb-unquote" aria-label="Remove quote">×</button></div>' +
+            '<textarea class="fb-comment" aria-label="Comment for the authors" placeholder="Comment for the authors…"></textarea>' +
+            '<div class="fb-actions">' +
+              '<button type="button" class="or-btn fb-post">Post comment</button>' +
+              '<button type="button" class="or-btn fb-send-edit" disabled title="Edit the text in the Write tab first">Send my edit</button>' +
+              '<span class="fb-status" role="status"></span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
       '</div>';
 
     var ta = a.querySelector("textarea");
@@ -1261,6 +1306,161 @@
   }
   document.querySelectorAll(".seg button").forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
   setMode(mode);
+
+  /* Feedback inbox: comments and suggested edits go to a separate Google Sheet via an Apps Script
+     web app (never into the Google Doc). Every request carries a shared passcode. */
+  (function () {
+    var URL_ = "__FEEDBACK_URL__";
+    if (URL_.indexOf("https://script.google.com/") !== 0) return; // not configured: no feedback UI
+    var FKEY = "laycraft-rebuttal-feedback-v1";
+    var me = {};
+    try { me = JSON.parse(localStorage.getItem(FKEY) || "{}") || {}; } catch (e) { me = {}; }
+    function saveMe() { try { localStorage.setItem(FKEY, JSON.stringify(me)); } catch (e) {} }
+    var quotes = {};
+
+    var login = document.createElement("div");
+    login.className = "fb-login";
+    login.innerHTML =
+      '<b>Feedback</b>' +
+      '<label>Name <input type="text" class="fb-name" autocomplete="name" size="14"></label>' +
+      '<label>Passcode <input type="password" class="fb-pass" autocomplete="off" size="12"></label>' +
+      '<button type="button" class="or-btn fb-save">Save</button>' +
+      '<span class="fb-msg" role="status"></span>';
+    var thread = document.getElementById("thread");
+    thread.parentNode.insertBefore(login, thread);
+    var nameIn = login.querySelector(".fb-name"), passIn = login.querySelector(".fb-pass"), msg = login.querySelector(".fb-msg");
+    nameIn.value = me.name || ""; passIn.value = me.pass || "";
+
+    function call(body) {
+      body.pass = me.pass || "";
+      // text/plain body: a "simple" request, so the browser sends no CORS preflight (Apps Script cannot answer one)
+      return fetch(URL_, { method: "POST", body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+    }
+
+    function diffHtml(a, b) {
+      var A = a.match(/\s+|[^\s]+/g) || [], B = b.match(/\s+|[^\s]+/g) || [];
+      var p = 0; while (p < A.length && p < B.length && A[p] === B[p]) p++;
+      var s = 0; while (s < A.length - p && s < B.length - p && A[A.length - 1 - s] === B[B.length - 1 - s]) s++;
+      var x = A.slice(p, A.length - s), y = B.slice(p, B.length - s), n = x.length, m = y.length;
+      var L = new Uint32Array((n + 1) * (m + 1)), i, j;
+      for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--)
+        L[i * (m + 1) + j] = x[i] === y[j] ? L[(i + 1) * (m + 1) + j + 1] + 1 : Math.max(L[(i + 1) * (m + 1) + j], L[i * (m + 1) + j + 1]);
+      var ops = [];
+      A.slice(0, p).forEach(function (t) { ops.push(["=", t]); });
+      i = 0; j = 0;
+      while (i < n && j < m) {
+        if (x[i] === y[j]) { ops.push(["=", x[i]]); i++; j++; }
+        else if (L[(i + 1) * (m + 1) + j] >= L[i * (m + 1) + j + 1]) ops.push(["-", x[i++]]);
+        else ops.push(["+", y[j++]]);
+      }
+      while (i < n) ops.push(["-", x[i++]]);
+      while (j < m) ops.push(["+", y[j++]]);
+      A.slice(A.length - s).forEach(function (t) { ops.push(["=", t]); });
+      var out = "", run = [];
+      function flush(last) {
+        if (!run.length) return;
+        var t = run.join("");
+        if (run.length > 30) t = (out ? run.slice(0, 12).join("") : "") + '<span class="gap"> … </span>' + (last ? "" : run.slice(-12).join(""));
+        out += t; run = [];
+      }
+      // A lone space between two changed words belongs to the change, so "with access to" ->
+      // "that can call" shows as one deletion and one insertion instead of alternating words.
+      for (var k = 1; k < ops.length - 1; k++) {
+        if (ops[k][0] === "=" && /^[ \t]+$/.test(ops[k][1]) && ops[k - 1][0] !== "=" && ops[k + 1][0] !== "=") {
+          ops.splice(k, 1, ["-", ops[k][1]], ["+", ops[k][1]]); k++;
+        }
+      }
+      var dels = "", inss = "";
+      function change() {
+        if (dels) out += "<del>" + esc(dels) + "</del>";
+        if (inss) out += "<ins>" + esc(inss) + "</ins>";
+        dels = inss = "";
+      }
+      ops.forEach(function (o) {
+        if (o[0] === "=") { change(); run.push(esc(o[1])); return; }
+        flush(false);
+        if (o[0] === "-") dels += o[1]; else inss += o[1];
+      });
+      change();
+      flush(true);
+      return out;
+    }
+
+    function itemHtml(it) {
+      var h = '<div class="fb-meta"><span class="fb-tag ' + (it.type === "edit" ? "edit" : "") + '">' + esc(it.type) + '</span>' +
+        '<b>' + esc(it.name) + '</b><span>' + esc(it.time) + '</span><span>status: ' + esc(it.status || "open") + '</span>' +
+        (it.base && it.base !== DATA.rev ? '<span title="The Doc changed after this was written">on older text (v' + esc(it.base) + ')</span>' : '') + '</div>';
+      if (it.quote) h += '<div class="fb-quote">' + esc(it.quote) + '</div>';
+      if (it.comment) h += '<p class="fb-text">' + esc(it.comment) + '</p>';
+      if (it.type === "edit") h += '<details><summary>Show changes</summary><div class="fb-diff">' + diffHtml(it.original || "", it.suggested || "") + '</div></details>';
+      return h;
+    }
+
+    function load() {
+      if (!me.pass) { msg.textContent = "Enter your name and the passcode from the authors to see and leave feedback."; return; }
+      msg.textContent = "Loading feedback…";
+      call({ action: "list" }).then(function (res) {
+        if (!res.ok) { msg.textContent = res.error === "passcode" ? "Wrong passcode." : "Could not load feedback (" + res.error + ")."; showForms(false); return; }
+        msg.textContent = "Signed in as " + (me.name || "anonymous") + ". " + res.items.length + " item(s) so far.";
+        showForms(true);
+        ORDER.forEach(function (id) {
+          var card = document.getElementById("resp-" + id);
+          var mine = res.items.filter(function (it) { return it.section === id; });
+          var ul = card.querySelector(".fb-list"); ul.innerHTML = "";
+          mine.forEach(function (it) {
+            var li = document.createElement("li");
+            li.className = "fb-item" + (/^(accepted|rejected|done)$/i.test(it.status) ? " done" : "");
+            li.innerHTML = itemHtml(it);
+            ul.appendChild(li);
+          });
+          card.querySelector(".fb-count").textContent = mine.length ? "(" + mine.length + ")" : "";
+        });
+      }).catch(function () { msg.textContent = "Could not reach the feedback service."; });
+    }
+
+    function showForms(on) { document.querySelectorAll(".fb").forEach(function (f) { f.hidden = !on; }); }
+
+    login.querySelector(".fb-save").addEventListener("click", function () {
+      me.name = nameIn.value.trim(); me.pass = passIn.value; saveMe(); load();
+    });
+
+    ORDER.forEach(function (id) {
+      var card = document.getElementById("resp-" + id);
+      var fb = card.querySelector(".fb"), status = fb.querySelector(".fb-status");
+      var pq = fb.querySelector(".fb-pending-quote"), box = fb.querySelector(".fb-comment");
+      function setQuote(q) {
+        quotes[id] = q; pq.hidden = !q; pq.querySelector(".fb-quote").textContent = q || "";
+      }
+      card.querySelector(".preview").addEventListener("mouseup", function () {
+        var q = String(window.getSelection ? window.getSelection() : "").trim();
+        if (q && !fb.hidden) setQuote(q.length > 600 ? q.slice(0, 600) + "…" : q);
+      });
+      fb.querySelector(".fb-unquote").addEventListener("click", function () { setQuote(""); });
+      function send(body, okText) {
+        status.textContent = "Sending…";
+        body.name = me.name || "anonymous"; body.section = id; body.rev = DATA.rev;
+        return call(body).then(function (res) {
+          status.textContent = res.ok ? okText : "Not sent: " + res.error;
+          if (res.ok) load();
+          return res.ok;
+        }).catch(function () { status.textContent = "Not sent: network error"; return false; });
+      }
+      fb.querySelector(".fb-post").addEventListener("click", function () {
+        if (!box.value.trim()) { status.textContent = "Write a comment first."; return; }
+        send({ type: "comment", quote: quotes[id] || "", comment: box.value }, "Comment sent.").then(function (ok) {
+          if (ok) { box.value = ""; setQuote(""); }
+        });
+      });
+      fb.querySelector(".fb-send-edit").addEventListener("click", function () {
+        if (store[id] == null) return;
+        if (store[id] === DATA.responses[id][mode]) { status.textContent = "Your Write-tab text is the same as the Doc; nothing to send."; return; }
+        send({ type: "edit", original: DATA.responses[id][mode], suggested: store[id], comment: box.value, quote: "" },
+             "Edit sent. Your local edit is kept; press “Reset to doc” to clear it.").then(function (ok) { if (ok) box.value = ""; });
+      });
+    });
+
+    load();
+  })();
 
   /* Collapse / Expand Reviews */
   var collapsedAll = false;
