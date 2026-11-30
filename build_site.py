@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Fetch the rebuttal Google Doc (link-shared, no auth), parse it, and render index.html + version.json.
+
+Exit codes: 0 = ok (written or unchanged), 1 = fetch/parse/sanity failure (nothing written, site stays as is).
+Usage: python3 build_site.py [--force] [--html-file local.html]
+"""
+import datetime
+import hashlib
+import json
+import os
+import re
+import sys
+import urllib.request
+from html.parser import HTMLParser
+
+DOC_ID = "1Fm5zYyYFhYx1_kKEVsWMmdm_pJsPrp-PewDC64tcuCs"
+EXPORT_URL = "https://docs.google.com/document/d/%s/export?format=html" % DOC_ID
+TITLE = "LayCraft: Crafting Layout Patterns from Language Instructions and Design Rules"
+REVIEWERS = ["jPWX", "eRvy", "7evH"]
+HERE = os.path.dirname(os.path.abspath(__file__))
+KST = datetime.timezone(datetime.timedelta(hours=9))
+
+
+def fail(msg):
+    print("ERROR:", msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def fetch(path=None):
+    if path:
+        return open(path, encoding="utf-8").read()
+    req = urllib.request.Request(EXPORT_URL, headers={"User-Agent": "laycraft-preview-sync/1.0"})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        if r.status != 200:
+            fail("HTTP %s" % r.status)
+        return r.read().decode("utf-8", errors="replace")
+
+
+class DocParser(HTMLParser):
+    """Docs HTML export -> list of {kind:'P', txt, head, bullet} / {kind:'T', rows}."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.els, self.cur, self.table, self.row, self.cell = [], None, None, None, None
+        self.skip, self.in_body, self.li_depth = 0, False, 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("style", "script", "head"):
+            self.skip += 1
+        elif tag == "body":
+            self.in_body = True
+        elif not self.in_body:
+            return
+        elif tag == "table":
+            self.table = []
+        elif tag == "tr" and self.table is not None:
+            self.row = []
+        elif tag == "td" and self.row is not None:
+            self.cell = []
+        elif tag in ("h1", "h2", "h3", "h4", "h5", "h6", "p", "li") and self.cell is None:
+            self.cur = dict(kind="P", parts=[], head=tag[0] == "h", bullet=tag == "li")
+        elif tag == "br":
+            self._add("\u000b")
+
+    def handle_endtag(self, tag):
+        if tag in ("style", "script", "head"):
+            self.skip = max(0, self.skip - 1)
+        elif tag in ("p", "br") and self.cell is not None:
+            self.cell.append(" ")
+        elif tag == "td" and self.cell is not None:
+            self.row.append(" ".join("".join(self.cell).split()))
+            self.cell = None
+        elif tag == "tr" and self.row is not None:
+            self.table.append(self.row)
+            self.row = None
+        elif tag == "table" and self.table is not None:
+            self.els.append(dict(kind="T", rows=self.table))
+            self.table = None
+        elif tag in ("h1", "h2", "h3", "h4", "h5", "h6", "p", "li") and self.cur is not None and self.cell is None:
+            c = self.cur
+            self.els.append(dict(kind="P", txt="".join(c["parts"]).replace("\r", ""), head=c["head"], bullet=c["bullet"]))
+            self.cur = None
+
+    def _add(self, s):
+        if self.cell is not None:
+            self.cell.append(s)
+        elif self.cur is not None:
+            self.cur["parts"].append(s)
+
+    def handle_data(self, data):
+        if self.skip or not self.in_body:
+            return
+        self._add(data.replace("\xa0", " "))
+
+
+def parse(html):
+    p = DocParser()
+    p.feed(html)
+    return p.els
+
+
+# ---- paragraph kind logic (OpenReview paste-ready conversion) ----
+def is_row(t):
+    return t.startswith("|") or bool(re.match(r"^-(\|-)+$", t)) or (" | " in t and not t.startswith("Table R"))
+
+
+def kind(e):
+    if e["bullet"]:
+        return "B"
+    if is_row(e["txt"]):
+        return "R"
+    if re.match(r"^Table R\d+\.", e["txt"]):
+        return "C"
+    return "N"
+
+
+OK_PAIRS = {("B", "B"), ("R", "R"), ("C", "R"), ("N", "B")}
+
+
+def head_idx(els, pred):
+    for i, e in enumerate(els):
+        if e["kind"] == "P" and e["head"] and pred(" ".join(e["txt"].split())):
+            return i
+    return None
+
+
+def response(els, start_pred, greet_re):
+    i = head_idx(els, start_pred)
+    if i is not None:
+        j = i + 1
+    else:  # fall back to the greeting line
+        j = next((k for k, e in enumerate(els) if e["kind"] == "P" and re.match(greet_re, e["txt"], re.I)), None)
+        if j is None:
+            raise KeyError("response start not found")
+    seg = []
+    for e in els[j:]:
+        if e["kind"] == "P" and e["head"]:
+            break
+        seg.append(e)
+    while seg and (seg[0]["kind"] != "P" or not seg[0]["txt"].strip()):
+        seg.pop(0)
+    keep = []
+    for k, e in enumerate(seg):
+        if e["kind"] == "T":
+            continue  # native Docs table duplicates the Markdown table above it
+        if e["txt"] == "" and k + 1 < len(seg) and seg[k + 1]["kind"] == "T":
+            continue
+        keep.append(e)
+    while keep and keep[-1]["txt"].strip() == "":
+        keep.pop()
+    if not keep:
+        raise KeyError("empty response")
+    raw = "\n".join(e["txt"] for e in keep)
+    lines = []
+    for a, b in zip([None] + keep[:-1], keep):
+        if a is not None and a["txt"] != "" and b["txt"] != "" and (kind(a), kind(b)) not in OK_PAIRS:
+            lines.append("")
+        lines.append(("- " if b["bullet"] else "") + b["txt"])
+    return dict(raw=raw, ready="\n".join(lines))
+
+
+def review(els, name):
+    i = head_idx(els, lambda t: t == "Reviewer " + name)
+    if i is None:
+        raise KeyError("Reviewer " + name)
+    fields, cur = [], None
+    for e in els[i + 1:]:
+        if e["kind"] != "P":
+            continue
+        t = " ".join(e["txt"].split())
+        if e["head"]:
+            if t.startswith("Response") or t.startswith("Reviewer"):
+                break
+            if not t:
+                continue
+            cur = dict(name=t, parts=[])
+            fields.append(cur)
+        elif cur is not None and e["txt"].strip():
+            cur["parts"].append(("- " if e["bullet"] else "") + e["txt"])
+    out = []
+    for f in fields:
+        md = ""
+        for k, part in enumerate(f["parts"]):
+            if k:
+                md += "\n" if (part.startswith("- ") and f["parts"][k - 1].startswith("- ")) else "\n\n"
+            md += part
+        out.append(dict(name=f["name"], md=md))
+    if not out:
+        raise KeyError("no fields for " + name)
+    return out
+
+
+def build_data(els):
+    tbl = next((e for e in els if e["kind"] == "T" and e["rows"] and e["rows"][0][:2] == ["Reviewer", "Overall"]), None)
+    if tbl is None:
+        raise KeyError("score table")
+    hdr = tbl["rows"][0]
+    scores = {r[0]: dict(zip(hdr[1:], r[1:])) for r in tbl["rows"][1:] if r and r[0] in REVIEWERS}
+    responses = {"General": response(els, lambda t: t.startswith("General Response"), r"^Dear reviewers? and AC")}
+    for r in REVIEWERS:
+        responses[r] = response(els, lambda t, r=r: bool(re.match(r"^Response\s*\(%s\)" % re.escape(r), t)),
+                                r"^Dear reviewer %s" % re.escape(r))
+    return dict(title=TITLE, scores=scores, reviews=[dict(id=r, fields=review(els, r)) for r in REVIEWERS], responses=responses)
+
+
+def sanity(data):
+    for r in REVIEWERS:
+        if r not in data["scores"]:
+            fail("missing score row for " + r)
+    for k, v in data["responses"].items():
+        if len(v["ready"]) < 200:
+            fail("response %s suspiciously short" % k)
+
+
+def main():
+    force = "--force" in sys.argv
+    local = sys.argv[sys.argv.index("--html-file") + 1] if "--html-file" in sys.argv else None
+    try:
+        html = fetch(local)
+        if "General Response" not in html:
+            fail("export does not look like the rebuttal doc (sign-in page / permissions changed?)")
+        data = build_data(parse(html))
+    except SystemExit:
+        raise
+    except Exception as ex:  # noqa: BLE001
+        fail("parse failed: %r" % (ex,))
+    sanity(data)
+
+    sha = hashlib.sha256(json.dumps(data, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+    vpath = os.path.join(HERE, "version.json")
+    old = json.load(open(vpath)) if os.path.exists(vpath) else {}
+    if old.get("sha") == sha and not force:
+        print("unchanged", sha[:10])
+        return
+    data["built"] = datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
+    data["rev"] = sha[:10]
+    blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    tpl = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
+    assert "__DATA__" in tpl
+    open(os.path.join(HERE, "index.html"), "w", encoding="utf-8").write(tpl.replace("__DATA__", blob))
+    json.dump(dict(sha=sha, built=data["built"]), open(vpath, "w"))
+    for k, v in data["responses"].items():
+        print("%-8s paste-ready %5d / 5000" % (k, len(v["ready"].encode("utf-16-le")) // 2))
+    print("updated", sha[:10], data["built"])
+
+
+if __name__ == "__main__":
+    main()
