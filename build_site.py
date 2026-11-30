@@ -20,7 +20,7 @@ REVIEWERS = ["jPWX", "eRvy", "7evH"]
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Apps Script web app (Feedback.gs) that stores comments and suggested edits in a separate Sheet.
 # Empty = the page shows no feedback UI.
-FEEDBACK_URL = ""
+FEEDBACK_URL = "https://script.google.com/macros/s/AKfycbxU-WIxKX9HHKioo-sY5GNy_mwyHLIp7eFSz_RQB35Ivb1s5js1eBhmCfLc12QZMG_6RA/exec"
 KST = datetime.timezone(datetime.timedelta(hours=9))
 
 
