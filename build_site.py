@@ -37,12 +37,17 @@ def fetch(path=None):
 
 
 class DocParser(HTMLParser):
-    """Docs HTML export -> list of {kind:'P', txt, head, bullet} / {kind:'T', rows}."""
+    """Docs HTML export -> list of {kind:'P', txt, md, head, bullet} / {kind:'T', rows}.
 
-    def __init__(self):
+    txt is the plain text (used to find headings and to classify lines); md is the same text
+    with Google Docs bold turned into Markdown **bold**, which is what the page renders.
+    """
+
+    def __init__(self, bold_classes=()):
         super().__init__(convert_charrefs=True)
         self.els, self.cur, self.table, self.row, self.cell = [], None, None, None, None
         self.skip, self.in_body, self.li_depth = 0, False, 0
+        self.bold_classes, self.spans = set(bold_classes), []
 
     def handle_starttag(self, tag, attrs):
         if tag in ("style", "script", "head"):
@@ -51,6 +56,10 @@ class DocParser(HTMLParser):
             self.in_body = True
         elif not self.in_body:
             return
+        elif tag == "span":
+            a = dict(attrs)
+            self.spans.append(bool(self.bold_classes & set((a.get("class") or "").split()))
+                              or bool(re.search(r"font-weight:\s*(700|bold)", a.get("style") or "")))
         elif tag == "table":
             self.table = []
         elif tag == "tr" and self.table is not None:
@@ -65,6 +74,8 @@ class DocParser(HTMLParser):
     def handle_endtag(self, tag):
         if tag in ("style", "script", "head"):
             self.skip = max(0, self.skip - 1)
+        elif tag == "span" and self.spans:
+            self.spans.pop()
         elif tag in ("p", "br") and self.cell is not None:
             self.cell.append(" ")
         elif tag == "td" and self.cell is not None:
@@ -78,14 +89,16 @@ class DocParser(HTMLParser):
             self.table = None
         elif tag in ("h1", "h2", "h3", "h4", "h5", "h6", "p", "li") and self.cur is not None and self.cell is None:
             c = self.cur
-            self.els.append(dict(kind="P", txt="".join(c["parts"]).replace("\r", ""), head=c["head"], bullet=c["bullet"]))
+            txt = "".join(s for s, _ in c["parts"]).replace("\r", "")
+            md = txt if c["head"] else bold_md(c["parts"]).replace("\r", "")
+            self.els.append(dict(kind="P", txt=txt, md=md, head=c["head"], bullet=c["bullet"]))
             self.cur = None
 
     def _add(self, s):
         if self.cell is not None:
             self.cell.append(s)
         elif self.cur is not None:
-            self.cur["parts"].append(s)
+            self.cur["parts"].append((s, bool(self.spans) and self.spans[-1]))
 
     def handle_data(self, data):
         if self.skip or not self.in_body:
@@ -93,8 +106,33 @@ class DocParser(HTMLParser):
         self._add(data.replace("\xa0", " "))
 
 
+def bold_md(parts):
+    """[(text, is_bold), ...] -> text with each bold run wrapped in **...**.
+
+    Adjacent bold pieces are merged first, and spaces at the edges of a bold run go outside
+    the markers, because Markdown ignores "** word**". A run that already carries literal
+    asterisks (the Markdown tables typed into the doc) is left as typed.
+    """
+    runs = []
+    for s, b in parts:
+        if runs and runs[-1][1] == b:
+            runs[-1][0] += s
+        else:
+            runs.append([s, b])
+    out = []
+    for s, b in runs:
+        core = s.strip()
+        if not b or not core or core.startswith("*") or core.endswith("*"):
+            out.append(s)
+            continue
+        lead, trail = s[:len(s) - len(s.lstrip())], s[len(s.rstrip()):]
+        out.append(lead + "**" + core + "**" + trail)
+    return "".join(out)
+
+
 def parse(html):
-    p = DocParser()
+    css = "".join(re.findall(r"<style[^>]*>(.*?)</style>", html, re.S))
+    p = DocParser(re.findall(r"\.(c\d+)\{[^}]*font-weight:\s*(?:700|bold)", css))
     p.feed(html)
     return p.els
 
@@ -150,12 +188,12 @@ def response(els, start_pred, greet_re):
         keep.pop()
     if not keep:
         raise KeyError("empty response")
-    raw = "\n".join(e["txt"] for e in keep)
+    raw = "\n".join(e["md"] for e in keep)
     lines = []
     for a, b in zip([None] + keep[:-1], keep):
         if a is not None and a["txt"] != "" and b["txt"] != "" and (kind(a), kind(b)) not in OK_PAIRS:
             lines.append("")
-        lines.append(("- " if b["bullet"] else "") + b["txt"])
+        lines.append(("- " if b["bullet"] else "") + b["md"])
     return dict(raw=raw, ready="\n".join(lines))
 
 
@@ -176,7 +214,7 @@ def review(els, name):
             cur = dict(name=t, parts=[])
             fields.append(cur)
         elif cur is not None and e["txt"].strip():
-            cur["parts"].append(("- " if e["bullet"] else "") + e["txt"])
+            cur["parts"].append(("- " if e["bullet"] else "") + e["md"])
     out = []
     for f in fields:
         md = ""

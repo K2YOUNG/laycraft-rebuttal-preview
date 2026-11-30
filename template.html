@@ -910,7 +910,7 @@
       <ul>
         <li>Markdown is rendered with the same library and options as OpenReview's web client: <code>marked</code> 15 with <code>gfm: true, breaks: false</code> (single line breaks do not start a new line), raw HTML shown as text, then DOMPurify.</li>
         <li>The character counter uses JavaScript string length—matching OpenReview's 5,000-character validation.</li>
-        <li><b>Paste-ready</b>: Google Doc text with <code>- </code> on bullet lines and blank lines where paragraphs/tables would otherwise merge. <b>Doc as-is</b>: raw paragraphs joined by single line breaks.</li>
+        <li><b>Paste-ready</b>: Google Doc text with <code>- </code> on bullet lines and blank lines where paragraphs/tables would otherwise merge. Bold text in the Doc becomes <code>**bold**</code> in both modes, and the markers count toward the 5,000 limit. <b>Doc as-is</b>: raw paragraphs joined by single line breaks.</li>
         <li>Switch any author response to <b>Write</b> to edit live or paste updated text. Edits persist in your browser's local storage only.</li>
         <li>Note: MathJax typesetting of <code>$…$</code> is not simulated and is instead flagged in the linter warnings below each response.</li>
       </ul>
