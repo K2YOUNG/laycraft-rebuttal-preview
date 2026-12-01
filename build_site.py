@@ -216,7 +216,41 @@ def response(els, start_pred, greet_re):
         if a is not None and a["txt"] != "" and b["txt"] != "" and (kind(a), kind(b)) not in OK_PAIRS:
             lines.append("")
         lines.append(("- " if b["bullet"] else "") + b["md"])
-    return dict(raw=raw, ready="\n".join(lines))
+    return dict(raw=raw, ready=canon("\n".join(lines)))
+
+
+def canon(md):
+    """Drop characters that cannot change how OpenReview renders the text, so the count is the number
+    of characters you must type to get exactly this rendering (Markdown, marked gfm, breaks: false).
+
+    - a vertical tab (a soft line break in the Doc) renders as a space: write a space;
+    - runs of spaces between two non-space characters render as one space (inline code excepted);
+    - trailing spaces: one never renders; two or more matter only as a forced break inside a paragraph,
+      so they are dropped at the end of a block (before a blank line, a list item, a table row, the end);
+    - several blank lines render like one.
+    Text containing a fenced code block is left as is.
+    """
+    if "```" in md or "~~~" in md:
+        return md
+    md = md.replace("\v", " ")
+    lines = md.split("\n")
+    out = []
+    for i, line in enumerate(lines):
+        if not line.strip():
+            out.append("")
+            continue
+        lead = line[:len(line) - len(line.lstrip(" "))]
+        body = line[len(lead):]
+        parts = re.split(r"(`+[^`]*`+)", body)  # keep inline code untouched
+        body = "".join(p if p.startswith("`") else re.sub(r"(?<=\S) {2,}(?=\S)", " ", p) for p in parts)
+        stripped = body.rstrip(" \t")
+        trail = len(body) - len(stripped)
+        nxt = lines[i + 1] if i + 1 < len(lines) else ""
+        block_end = (not nxt.strip()) or nxt.lstrip().startswith(("- ", "* ", "+ ", "|", "#", ">")) \
+            or bool(re.match(r"^\s*\d+[.)] ", nxt)) or is_row(line.strip())
+        out.append(lead + (stripped if trail < 2 or block_end else body))
+    md = re.sub(r"\n{3,}", "\n\n", "\n".join(out))
+    return md.strip("\n")
 
 
 def review(els, name):
