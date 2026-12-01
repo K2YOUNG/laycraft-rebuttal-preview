@@ -46,11 +46,12 @@ class DocParser(HTMLParser):
     with Google Docs bold turned into Markdown **bold**, which is what the page renders.
     """
 
-    def __init__(self, bold_classes=()):
+    def __init__(self, bold_classes=(), italic_classes=()):
         super().__init__(convert_charrefs=True)
         self.els, self.cur, self.table, self.row, self.cell = [], None, None, None, None
         self.skip, self.in_body, self.li_depth = 0, False, 0
         self.bold_classes, self.spans = set(bold_classes), []
+        self.italic_classes = set(italic_classes)
         # Google Docs comments: inline markers "<sup><a href="#cmnt1">[a]</a></sup>" and, at the end of
         # the export, the comment threads themselves ("<a id="cmnt1">[a]</a>comment text"). Neither is
         # part of a response: skip marker text, and stop reading at the first comment thread.
@@ -75,8 +76,9 @@ class DocParser(HTMLParser):
             return
         elif tag == "span":
             a = dict(attrs)
-            self.spans.append(bool(self.bold_classes & set((a.get("class") or "").split()))
-                              or bool(re.search(r"font-weight:\s*(700|bold)", a.get("style") or "")))
+            cls, sty = set((a.get("class") or "").split()), a.get("style") or ""
+            self.spans.append((bool(self.bold_classes & cls) or bool(re.search(r"font-weight:\s*(700|bold)", sty)),
+                               bool(self.italic_classes & cls) or bool(re.search(r"font-style:\s*italic", sty))))
         elif tag == "table":
             self.table = []
         elif tag == "tr" and self.table is not None:
@@ -120,7 +122,7 @@ class DocParser(HTMLParser):
         if self.cell is not None:
             self.cell.append(s)
         elif self.cur is not None:
-            self.cur["parts"].append((s, bool(self.spans) and self.spans[-1]))
+            self.cur["parts"].append((s, self.spans[-1] if self.spans else (False, False)))
 
     def handle_data(self, data):
         if self.skip or not self.in_body or self.done or self.cmnt_a:
@@ -129,32 +131,36 @@ class DocParser(HTMLParser):
 
 
 def bold_md(parts):
-    """[(text, is_bold), ...] -> text with each bold run wrapped in **...**.
+    """[(text, (bold, italic)), ...] -> text with each styled run wrapped in Markdown markers:
+    **bold**, *italic*, ***both***.
 
-    Adjacent bold pieces are merged first, and spaces at the edges of a bold run go outside
-    the markers, because Markdown ignores "** word**". A run that already carries literal
-    asterisks (the Markdown tables typed into the doc) is left as typed.
+    Adjacent pieces with the same style are merged first, and spaces at the edges of a run go outside
+    the markers, because Markdown ignores "** word**". A run that already carries literal asterisks
+    (the Markdown tables typed into the doc) is left as typed.
     """
     runs = []
-    for s, b in parts:
-        if runs and runs[-1][1] == b:
+    for s, st in parts:
+        st = tuple(st) if isinstance(st, (tuple, list)) else (bool(st), False)
+        if runs and runs[-1][1] == st:
             runs[-1][0] += s
         else:
-            runs.append([s, b])
+            runs.append([s, st])
     out = []
-    for s, b in runs:
+    for s, (b, it) in runs:
         core = s.strip()
-        if not b or not core or core.startswith("*") or core.endswith("*"):
+        mark = "*" * ((2 if b else 0) + (1 if it else 0))
+        if not mark or not core or core.startswith("*") or core.endswith("*"):
             out.append(s)
             continue
         lead, trail = s[:len(s) - len(s.lstrip())], s[len(s.rstrip()):]
-        out.append(lead + "**" + core + "**" + trail)
+        out.append(lead + mark + core + mark + trail)
     return "".join(out)
 
 
 def parse(html):
     css = "".join(re.findall(r"<style[^>]*>(.*?)</style>", html, re.S))
-    p = DocParser(re.findall(r"\.(c\d+)\{[^}]*font-weight:\s*(?:700|bold)", css))
+    p = DocParser(re.findall(r"\.(c\d+)\{[^}]*font-weight:\s*(?:700|bold)", css),
+                  re.findall(r"\.(c\d+)\{[^}]*font-style:\s*italic", css))
     p.feed(html)
     return p.els
 
@@ -260,10 +266,20 @@ def minimize_line(line):
     pipes (cells are trimmed when rendered). Lines with inline code or escaped pipes are left alone."""
     if "`" in line or "\\|" in line:
         return line
+    if "***" not in line:
+        line = _merge_bold(line)
+    return _min_table(line)
+
+
+def _merge_bold(line):
     prev = None
     while prev != line:
         prev = line
         line = re.sub(r"\*\*([^*\n]*[^*\s])\*\*( +)\*\*([^*\s][^*\n]*?)\*\*", r"**\1\2\3**", line, count=1)
+    return line
+
+
+def _min_table(line):
     t = line.strip()
     if "|" in t and is_row(t):
         cells = [c.strip() for c in t.strip("|").split("|")]
