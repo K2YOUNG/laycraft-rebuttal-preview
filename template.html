@@ -892,6 +892,10 @@
   .seg-size #fs-reset { min-width: 66px; font-variant-numeric: tabular-nums; }
   .chip { background: #fff; border-color: var(--or-border-strong); color: var(--or-blue-dark); }
   .chip:hover { background: var(--or-blue-soft); }
+
+  /* OpenReview option fields: label and value on one line */
+  .field-inline .fname { display: inline; margin: 0 4px 0 0; }
+  .field-inline .fval { font-size: calc(14px * var(--fs, 1)); line-height: 1.55; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.6/lib/marked.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
@@ -1334,6 +1338,46 @@
     return a;
   }
 
+  /* Review exactly as OpenReview shows it (reviews.json, read from the forum): same title, signature,
+     dates, readers, every field in order; Markdown fields rendered, option fields as displayed text. */
+  function orReviewCard(rv, wrap, a) {
+    var o = rv.or;
+    var html =
+      '<div class="note-header">' +
+        '<div class="note-title-wrap">' +
+          '<button type="button" class="twisty" aria-label="Collapse review" aria-expanded="true">−</button>' +
+          '<h3 class="note-title">' + esc(o.title) + '</h3>' +
+          '<span class="or-type-badge review-badge">Official Review</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="note-meta-bar">' +
+        '<span>Official Review <span class="sig-author">' + esc(o.signature) + '</span></span>' +
+        '<span>' + esc(o.date) + '</span>' +
+        '<span class="readers">' + EYE_SVG + ' Readers: ' + esc(o.readers) + '</span>' +
+      '</div>' +
+      '<div class="note-body">';
+    o.fields.forEach(function (f) {
+      html += f.markdown != null
+        ? '<div class="field"><span class="fname">' + esc(f.name) + ':</span><div class="md" data-md="1"></div></div>'
+        : '<div class="field field-inline"><span class="fname">' + esc(f.name) + ':</span> <span class="fval">' + esc(f.text) + '</span></div>';
+    });
+    html += '</div>';
+    a.innerHTML = html;
+    var slots = a.querySelectorAll('[data-md="1"]');
+    o.fields.filter(function (f) { return f.markdown != null; }).forEach(function (f, i) { fill(slots[i], f.markdown); });
+    a.querySelector(".twisty").addEventListener("click", function (e) {
+      var c = a.classList.toggle("collapsed");
+      e.currentTarget.textContent = c ? "+" : "−";
+      e.currentTarget.setAttribute("aria-expanded", String(!c));
+    });
+    var rep = document.createElement("div");
+    rep.className = "replies";
+    rep.appendChild(commentCard(rv.id, "replying to Official Review by Reviewer " + rv.id, false));
+    wrap.appendChild(a);
+    wrap.appendChild(rep);
+    return wrap;
+  }
+
   function reviewCard(rv) {
     var wrap = document.createElement("div");
     wrap.className = "thread-block review-thread";
@@ -1343,6 +1387,7 @@
     a.className = "note review";
     var sc = DATA.scores[rv.id] || {};
     var overallNum = String(sc.Overall || "").split(" ")[0];
+    if (rv.or) return orReviewCard(rv, wrap, a);
     var html =
       '<div class="note-header">' +
         '<div class="note-title-wrap">' +

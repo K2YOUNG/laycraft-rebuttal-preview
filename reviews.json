@@ -1,0 +1,224 @@
+{
+"source": "OpenReview forum, read Dec 1 2026",
+"reviews": [
+{
+"id": "jPWX",
+"title": "Official Review of Submission1437 by Reviewer jPWX",
+"signature": "by Reviewer jPWX",
+"date": "17 Nov 2026, 17:16 (modified: 01 Dec 2026, 01:33)",
+"readers": "Program Chairs, Senior Area Chairs, Area Chairs, Reviewers Submitted, Authors, Reviewer jPWX",
+"fields": [
+{
+"name": "Paper Summary",
+"markdown": "The paper proposes IDR2L: given a natural-language instruction with geometric requirements and a design rule set, generate a single-layer layout pattern satisfying both. LayCraftBench is built from one metal layer of the ICCAD 2019 chip. Rule sets (five minimum-value rules) come from k-means clustering of layout windows, and each instruction requests 1 to 6 of 14 categorical properties. Instructions come from LLM-proposed phrases and templates, filtered by three LLM judges (500 test requests). LayCraft pairs LLM modules (Planner, Scope Judge, Designer, Critic) with a deterministic Grader for DRC and property measurement. With Gemma 4 31B it reaches Success 0.662, against 0.558 for Magentic-One, the best of four code-writing baselines."
+},
+{
+"name": "Summary Of Strengths",
+"markdown": "1. Scoring is deterministic and uses the requirements recorded at construction, not the system's own plan (§3.2, l.261–266). Every property is measurable by code (Table 8), so no LLM judge is involved.\n2. The benchmark is built with care: duplicate-aware splits, per-split phrase pools, and for every dev/test request a legal near-miss pattern violating exactly one requirement (l.877–895; Table 9), so legality alone is not enough. Judges come from other model families than the generators and evaluated systems (l.1024–1027).\n3. The ablations (Tables 3, 4, 6, 12) agree: DRC-only checking lifts Legality to 0.982 but not Adherence, the plan supplies the adherence gain, and drawing records beat code on edit acceptance (0.311 vs 0.104). App. B's \"What is not guaranteed\" list is candid.\n4. The numbers are internally consistent (e.g., per-difficulty Success recomposes to 331/500 = 0.662)."
+},
+{
+"name": "Summary Of Weaknesses",
+"markdown": "1. The baseline comparison mixes the framework with access to the evaluator. The Grader uses the same DRC checker as the evaluation (App. A, l.1057–1060), and the plan targets use the benchmark's own 14-property/41-category schema and thresholds, also returned as feedback (l.1147–1149); with a correct plan, the plan gap is the adherence check itself. The baselines have no stated access to either checker (§6.1). Without the Grader, Success is 0.430 (Table 4), and Designer-only gets 0.418 (Table 3), both below Magentic-One's 0.558; the Critic, the main addition beyond a plan-and-check loop, adds 3.2 pp. If LayCraft keeps a clear margin when the baselines can call the Grader as a tool, and against a matched-budget generate-and-check resampling baseline, I would raise my score. What turn and token limits did the baselines have (l.448–449)?\n\n2. Plan accuracy is never measured. Gold requirements exist, so precision and recall of the planned targets and an oracle-plan upper bound are easy to compute; they would separate instruction understanding from geometric search. The Legality drop without the Scope Judge (0.954 to 0.724) suggests the Planner over-generates targets; how often? I am also not convinced the benchmark tests \"free-form instruction\" (l.570). Phrases are stripped of numbers, hedges, negation and degree words (l.924–932, 963–966), an instruction is kept only if all three LLM judges recover exactly its requirements (l.987–996), and no human checks naturalness or the phrase-to-category mapping, which favours language LLMs decode reliably. Plan-accuracy results would likely move my score up.\n\n3. Success cannot distinguish generation from retrieval. Test rule sets are the training clusters' rule sets (l.869–872), and training patterns satisfy their own cluster's rules by construction (l.864–866), so the 144k training patterns are legal candidates whose properties can be measured offline. A parse-and-retrieve baseline could plausibly score high. Please report it, with novelty and diversity measures (distance to the nearest training pattern, diversity across samples per request); the qualification use case needs new patterns. The training split is otherwise unused.\n\n4. Results seem to come from one run at temperature 1.0 (l.446–447), without variance estimates. The gap over Magentic-One (331 vs 279 successes) is probably real, but the Critic effect (3.2 pp, 16 requests) and the 5.0 pp Hard-subset difference (5 of 100), which back \"local repair provides greater benefits\" (l.517–521), are within binomial noise. Please add seeds or bootstrap CIs and paired tests such as McNemar.\n\n5. All systems use one backbone, Gemma 4 31B. Magentic-One, MetaGPT and OWL were designed around stronger models and may be handicapped (OWL's Legality is 0.608 on Low requests but 0.787 on Medium). The limitations acknowledge this, but the claim about \"general multi-agent baselines\" (l.128–134) needs a second backbone to be credible.\n\nMinor points:\n\n6. In Table 5, \"w/ NL plan\" has Legality 0.570, below Designer-only (0.738) and far below +Grader (0.982). If the Grader still runs DRC with legality-first selection, how can this happen? How are outputs selected and edits accepted in \"w/o Grader\"? Table 3's \"+Planner\" row equals Table 4's \"w/o Critic\" row, so it presumably includes the Scope Judge; please say so.\n\n7. ChatPattern (Wang et al., 2024) already accepts natural-language requests, so the \"unexplored\" claim (l.175–177) should state the difference precisely. Generate-verify-repair with external deterministic verifiers is the LLM-Modulo pattern (Kambhampati et al., 2024), cited in the paper, so the novelty should be framed as the domain instantiation (drawing-record DSL, edit operations, scope pruning).\n\n8. Agent prompts are missing, only the benchmark code and annotations are promised (l.611–613), not LayCraft, and baseline configurations are unspecified.\n\n9. Tokens per success mixes cost with success rate. I estimate about 43.8k tokens per request for LayCraft, 55.6k for Magentic-One and 15.7k for OWL. Please report tokens per request, LLM calls, wall-clock and checker time."
+},
+{
+"name": "Comments Suggestions And Typos",
+"markdown": "- §6.1: does the baselines' \"construction guide\" (l.450–451) include the Table 8 definitions and thresholds?\n- Was the dev set used to tune LayCraft's prompts or the pass limit T, and were the baselines tuned equally?\n- A per-property error breakdown (plan errors vs geometry errors) would help.\n- Figure 4 shows one Low-difficulty example; please add Hard and failure cases.\n- l.113: also give the absolute gain (10.4 pp).\n- Typos: \"qualitativue\" (l.564); Fig. 2 caption \"phrases them\" should be \"phrase them\"; \"would show how its generalizability\" (l.604)."
+},
+{
+"name": "Confidence",
+"text": "4 = Quite sure. I tried to check the important points carefully. It's unlikely, though conceivable, that I missed something that should affect my ratings."
+},
+{
+"name": "Soundness",
+"text": "3 = Acceptable: This study provides sufficient support for its main claims. Some minor points may need extra support or details."
+},
+{
+"name": "Excitement",
+"text": "2.5"
+},
+{
+"name": "Overall Assessment",
+"text": "2.5 = Borderline Findings"
+},
+{
+"name": "Limitations And Societal Impact",
+"markdown": "The Limitations section covers the single layer and chip, the single backbone and the lack of expert-written numeric instructions, and the Ethical Considerations section notes that outputs need full process DRC and engineer review. It should also state that the design rule sets are synthetic (cluster minima over five rule types, not process rules) and that the instructions were filtered to be decodable by LLMs and never validated by humans. Because LayCraft's verifier coincides with the evaluator, benchmark Success overstates performance when user intents fall outside the 14 measurable properties."
+},
+{
+"name": "Ethical Concerns",
+"markdown": "None"
+},
+{
+"name": "Needs Ethics Review",
+"text": "No"
+},
+{
+"name": "Reproducibility",
+"text": "3 = They could reproduce the results with some difficulty. The settings of parameters are underspecified or subjectively determined, and/or the training/evaluation data are not widely available."
+},
+{
+"name": "Datasets",
+"text": "3 = Potentially useful: Someone might find the new datasets useful for their work."
+},
+{
+"name": "Software",
+"text": "2 = Documentary: The new software will be useful to study or replicate the reported research, although for other purposes it may have limited interest or limited usability. (Still a positive rating)"
+},
+{
+"name": "Knowledge Of Or Educated Guess At Author Identity",
+"text": "No, I do not have even an educated guess about author identity"
+},
+{
+"name": "Publication Ethics Policy Compliance",
+"text": "I used a privacy-preserving tool exclusively for the use case(s) approved by PEC policy, such as language edits"
+}
+]
+},
+{
+"id": "eRvy",
+"title": "Official Review of Submission1437 by Reviewer eRvy",
+"signature": "by Reviewer eRvy",
+"date": "16 Nov 2026, 03:28 (modified: 01 Dec 2026, 01:33)",
+"readers": "Program Chairs, Senior Area Chairs, Area Chairs, Reviewers Submitted, Authors, Reviewer eRvy",
+"fields": [
+{
+"name": "Paper Summary",
+"markdown": "This paper study how to generate layout pattern from language instruction and design rule. Authors propose LayCraftBench, which has 14 geometry properties and deterministic evaluation. The method LayCraft change instruction into checkable plan, then generate structured drawing record and repair it with geometry feedback. On 500 test samples, it get 66.2% joint success, which is better than Magentic-One (55.8%). Main contribution is the new benchmark and a specific generation and verification workflow."
+},
+{
+"name": "Summary Of Strengths",
+"markdown": "Task definition is very clear. Instruction following and design-rule legality are measure separately. Final evaluation use ground-truth benchmark requirements, not the model own plan. \n\nBenchmark construction is very careful. Duplicate patterns are group together before split. Rule sets come from training patterns, and phrase pools are separate across splits. \n\nPerformance improvement is obvious on this benchmark. Joint success increase by 10.4% overall and 15% on Hard tasks."
+},
+{
+"name": "Summary Of Weaknesses",
+"markdown": "The experiment not fully show where the improvement come from. Baselines generate KLayout code directly, while LayCraft use restricted representation and special geometry feedback. Table 5 discuss representation a bit, which is good. But we still don't know how a simple single-agent loop perform if given the same representation,\n\nThe language instruction is not really \"free-form\" as claim. In Appendix A, instructions are build from fixed templates and phrase pools. Numbers, negation, and hedge words are all filter out. Although three-model validation is careful, it cannot prove the method work on real human-written language. \n\nSome ablations change multiple things at the same time. For example, natural-language-plan variant also remove measurable targets and skip Scope Judge. So we cannot say the big performance drop is only because of plan format."
+},
+{
+"name": "Comments Suggestions And Typos",
+"markdown": "In Figure 4, authors say baseline fail to distribute metal evenly. However, the prompt only ask for medium-width wires, not spatial uniformity. It is unfair to judge baselines on requirements not in the prompt. Please check only the requested width property.\n\nPlease clarify what checker tools and feedback the baselines can use. Also provide exact prompts, framework versions, and stopping budgets.\n\nSuggest to report per-property accuracy and show some typical planning failure cases."
+},
+{
+"name": "Confidence",
+"text": "3 =  Pretty sure, but there's a chance I missed something. Although I have a good feel for this area in general, I did not carefully check the paper's details, e.g., the math or experimental design."
+},
+{
+"name": "Soundness",
+"text": "2.5"
+},
+{
+"name": "Excitement",
+"text": "2.5"
+},
+{
+"name": "Overall Assessment",
+"text": "2.5 = Borderline Findings"
+},
+{
+"name": "Best Paper Justification",
+"markdown": "na"
+},
+{
+"name": "Limitations And Societal Impact",
+"markdown": "na"
+},
+{
+"name": "Ethical Concerns",
+"markdown": "There are no concerns with this submission"
+},
+{
+"name": "Needs Ethics Review",
+"text": "No"
+},
+{
+"name": "Reproducibility",
+"text": "3 = They could reproduce the results with some difficulty. The settings of parameters are underspecified or subjectively determined, and/or the training/evaluation data are not widely available."
+},
+{
+"name": "Datasets",
+"text": "1 = No usable datasets submitted."
+},
+{
+"name": "Software",
+"text": "1 = No usable software released."
+},
+{
+"name": "Knowledge Of Or Educated Guess At Author Identity",
+"text": "No, I do not have even an educated guess about author identity"
+},
+{
+"name": "Publication Ethics Policy Compliance",
+"text": "I used a privacy-preserving tool exclusively for the use case(s) approved by PEC policy, such as language edits"
+}
+]
+},
+{
+"id": "7evH",
+"title": "Official Review of Submission1437 by Reviewer 7evH",
+"signature": "by Reviewer 7evH",
+"date": "14 Nov 2026, 22:36 (modified: 01 Dec 2026, 01:33)",
+"readers": "Program Chairs, Senior Area Chairs, Area Chairs, Reviewers Submitted, Authors, Reviewer 7evH",
+"fields": [
+{
+"name": "Paper Summary",
+"markdown": "This paper introduces IDR2L, the task of generating a single-layer layout pattern that satisfies both a natural language instruction and a design rule set. The authors build LayCraftBench on the ICCAD 2019 benchmark. Its design rules are derived by clustering, and its instructions are synthesized from templates filled with categories of 14 geometric properties. The authors also propose LayCraft, an agentic framework. It first translates the instruction into a checkable plan, then generates structured drawing records, and finally uses deterministic DRC and property measurements to guide local repair and redrawing. With Gemma 4 31B, LayCraft achieves 10.4 pp higher Success than the strongest multi-agent baseline, while also requiring fewer tokens per success."
+},
+{
+"name": "Summary Of Strengths",
+"markdown": "1.\tThe paper is well written, with clear figures and tables, and is easy to follow.\n2.\tControlling the geometric properties of an individual layout pattern through natural language is a meaningful direction for applying LLMs to EDA."
+},
+{
+"name": "Summary Of Weaknesses",
+"markdown": "1.\tThe natural language instructions in the benchmark are fairly restricted and may differ from real engineering requirements. The design rules and layout data are also limited in realism and diversity.\n2.\tAll results are from Gemma 4 31B, run once at temperature 1.0, with no variance or confidence intervals across multiple runs.\n3.\tAll later generation and verification in LayCraft depend entirely on the initial checkable plan. If the Planner omits a requirement from the instruction, or the Scope Judge wrongly removes a necessary constraint, the Grader may not catch it. The paper itself acknowledges that no deterministic check compares the plan with the original instruction. Since the benchmark records the ground-truth requirements during construction, the authors could directly measure the accuracy of these two modules, but this analysis is missing."
+},
+{
+"name": "Comments Suggestions And Typos",
+"markdown": "Suggestions: Please refer to the comments in the Weaknesses.\n\nMinor Issues:\n\n1.\tL564: “qualitativue” → “qualitative”"
+},
+{
+"name": "Confidence",
+"text": "2 =  Willing to defend my evaluation, but it is fairly likely that I missed some details, didn't understand some central points, or can't be sure about the novelty of the work."
+},
+{
+"name": "Soundness",
+"text": "3 = Acceptable: This study provides sufficient support for its main claims. Some minor points may need extra support or details."
+},
+{
+"name": "Excitement",
+"text": "3 = Interesting: I might mention some points of this paper to others and/or attend its presentation in a conference if there's time."
+},
+{
+"name": "Overall Assessment",
+"text": "3 = Findings: I think this paper could be accepted to the Findings of the ACL."
+},
+{
+"name": "Ethical Concerns",
+"markdown": "There are no concerns with this submission"
+},
+{
+"name": "Needs Ethics Review",
+"text": "No"
+},
+{
+"name": "Reproducibility",
+"text": "3 = They could reproduce the results with some difficulty. The settings of parameters are underspecified or subjectively determined, and/or the training/evaluation data are not widely available."
+},
+{
+"name": "Datasets",
+"text": "1 = No usable datasets submitted."
+},
+{
+"name": "Software",
+"text": "1 = No usable software released."
+},
+{
+"name": "Knowledge Of Or Educated Guess At Author Identity",
+"text": "No, I do not have even an educated guess about author identity"
+},
+{
+"name": "Publication Ethics Policy Compliance",
+"text": "I used a privacy-preserving tool exclusively for the use case(s) approved by PEC policy, such as language edits"
+}
+]
+}
+]
+}

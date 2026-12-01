@@ -334,7 +334,15 @@ def build_data(els):
     for r in REVIEWERS:
         responses[r] = response(els, lambda t, r=r: bool(re.match(r"^Response\s*\(%s\)" % re.escape(r), t)),
                                 r"^Dear reviewer %s" % re.escape(r))
-    return dict(title=TITLE, scores=scores, reviews=[dict(id=r, fields=review(els, r)) for r in REVIEWERS], responses=responses)
+    revs = [dict(id=r, fields=review(els, r)) for r in REVIEWERS]
+    # Reviews exactly as OpenReview shows them (reviews.json, read from the forum); the Doc copy is the fallback.
+    rpath = os.path.join(HERE, "reviews.json")
+    if os.path.exists(rpath):
+        orv = {x["id"]: x for x in json.load(open(rpath, encoding="utf-8")).get("reviews", [])}
+        for rv in revs:
+            if rv["id"] in orv:
+                rv["or"] = orv[rv["id"]]
+    return dict(title=TITLE, scores=scores, reviews=revs, responses=responses)
 
 
 def sanity(data):
