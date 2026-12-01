@@ -33,6 +33,7 @@
     --bad: #a61e16;
     --bad-bg: #f8e2e0;
     color-scheme: light;
+    --fs: 1;
   }
 
   * { box-sizing: border-box; }
@@ -597,7 +598,7 @@
   .field:last-child { margin-bottom: 0; }
   .fname {
     display: block;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--fs, 1));
     font-weight: 700;
     color: var(--or-red);
     margin-bottom: 4px;
@@ -716,7 +717,7 @@
     width: 100%;
     min-height: 400px;
     font-family: inherit;
-    font-size: 14px;
+    font-size: calc(14px * var(--fs, 1));
     line-height: 1.6;
     padding: 12px;
     border: 1px solid var(--or-border-strong);
@@ -753,7 +754,7 @@
   /* Rendered Markdown matching OpenReview */
   .md {
     overflow-wrap: anywhere;
-    font-size: 14px;
+    font-size: calc(14px * var(--fs, 1));
     line-height: 1.58;
     color: var(--or-fg);
   }
@@ -763,7 +764,7 @@
   .md ul, .md ol { margin: 0 0 10px; padding-left: 24px; }
   .md li { margin: 3px 0; }
   .md code {
-    font: 12.5px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font: calc(12.5px * var(--fs, 1)) "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     background: var(--or-sandy);
     padding: 1px 5px;
     border-radius: 3px;
@@ -790,7 +791,7 @@
   }
   .md table {
     border-collapse: collapse;
-    font-size: 13px;
+    font-size: calc(13px * var(--fs, 1));
     background: #fff;
     min-width: 280px;
   }
@@ -807,7 +808,7 @@
   }
   .md tbody tr:nth-child(even) { background: #fcfbf9; }
   .md h1, .md h2, .md h3, .md h4 {
-    font-size: 15px;
+    font-size: calc(15px * var(--fs, 1));
     color: var(--or-blue-dark);
     margin: 14px 0 6px;
   }
@@ -866,6 +867,18 @@
   .fb-pending-quote { display: flex; gap: 6px; align-items: flex-start; margin-bottom: 6px; }
   .fb-pending-quote .fb-quote { flex: 1; margin: 0; }
   .fb-hint { color: var(--or-muted); font-size: 12px; margin: 0 0 6px; }
+
+  /* Text size control (scales review and response text only) and Summaries view */
+  #thread[hidden], #summaries[hidden], .thread-heading[hidden] { display: none !important; }
+  .seg-x button:disabled { opacity: .45; cursor: default; }
+  #summaries { margin: 4px 0 28px; }
+  .sum-note { color: var(--or-muted); font-size: 12.5px; margin: 0 0 12px; }
+  .sum-group { background: var(--or-surface); border: 1px solid var(--or-border-strong); border-radius: 4px; padding: 12px 16px 6px; margin: 0 0 14px; }
+  .sum-group h3 { margin: 0 0 6px; font-size: calc(15px * var(--fs, 1)); color: var(--or-blue-dark); }
+  .sum-row { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: 2px 12px; padding: 7px 0; border-top: 1px solid var(--or-border); font-size: calc(14px * var(--fs, 1)); line-height: 1.5; }
+  .sum-group h3 + .sum-row { border-top: 0; }
+  .sum-id { font-weight: 700; color: var(--or-red); white-space: nowrap; }
+  .sum-t { font-weight: 600; color: var(--or-blue-dark); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.6/lib/marked.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
@@ -983,6 +996,21 @@
         <button type="button" data-mode="raw">Doc as-is</button>
       </span>
     </div>
+    <div class="fc-group">
+      <span class="fc-label">View:</span>
+      <span class="seg seg-x" role="group" aria-label="View">
+        <button type="button" data-view="thread">Thread</button>
+        <button type="button" data-view="summary">Summaries</button>
+      </span>
+    </div>
+    <div class="fc-group">
+      <span class="fc-label">Text:</span>
+      <span class="seg seg-x" role="group" aria-label="Review and response text size">
+        <button type="button" id="fs-down" aria-label="Smaller review and response text" title="Smaller text">A−</button>
+        <button type="button" id="fs-reset" aria-label="Reset text size" title="Reset text size">100%</button>
+        <button type="button" id="fs-up" aria-label="Larger review and response text" title="Larger text">A+</button>
+      </span>
+    </div>
     <button type="button" class="or-btn" id="toggle-reviews">Collapse reviews</button>
     <span class="spacer"></span>
     <div class="chips" id="chips" aria-label="Jump to author response"></div>
@@ -994,6 +1022,7 @@
   </div>
 
   <section id="thread" aria-label="Forum discussion thread"></section>
+  <section id="summaries" hidden aria-label="Short summaries of each response item"></section>
 </main>
 
 <footer class="or-footer">
@@ -1004,6 +1033,7 @@
 </footer>
 
 <script type="application/json" id="data">__DATA__</script>
+<script type="application/json" id="summaries-data">__SUMMARIES__</script>
 <script>
 (function () {
   "use strict";
@@ -1415,7 +1445,7 @@
   /* Source Mode Toggle */
   function setMode(m) {
     mode = m; store.__mode = m; save();
-    document.querySelectorAll(".seg button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === m)); });
+    document.querySelectorAll(".seg:not(.seg-x) button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.mode === m)); });
     ORDER.forEach(function (id) {
       var card = document.getElementById("resp-" + id);
       if (store[id] == null) card.querySelector("textarea.write").value = textOf(id);
@@ -1423,7 +1453,7 @@
       update(id);
     });
   }
-  document.querySelectorAll(".seg button").forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
+  document.querySelectorAll(".seg:not(.seg-x) button").forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
   setMode(mode);
 
   /* Feedback inbox: comments and suggested edits go to a separate Google Sheet via an Apps Script
@@ -1644,6 +1674,56 @@
       bar.classList.toggle("is-stuck", !entries[0].isIntersecting);
     }, { threshold: 0 }).observe(sentinel);
   }
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  var UIKEY = "laycraft-preview-ui";
+  var ui = {};
+  try { ui = JSON.parse(localStorage.getItem(UIKEY) || "{}") || {}; } catch (e) { ui = {}; }
+  function saveUI() { try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch (e) {} }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+
+  /* Text size: scales review and response text (and the Summaries lines) through --fs; menus keep their size */
+  var STEPS = [0.85, 1, 1.15, 1.3, 1.5, 1.75];
+  var fs = STEPS.indexOf(ui.fs) >= 0 ? ui.fs : 1;
+  var down = document.getElementById("fs-down"), up = document.getElementById("fs-up"), reset = document.getElementById("fs-reset");
+  function applyFs() {
+    document.documentElement.style.setProperty("--fs", String(fs));
+    reset.textContent = Math.round(fs * 100) + "%";
+    down.disabled = fs === STEPS[0];
+    up.disabled = fs === STEPS[STEPS.length - 1];
+    ui.fs = fs; saveUI();
+  }
+  down.addEventListener("click", function () { var i = STEPS.indexOf(fs); if (i > 0) { fs = STEPS[i - 1]; applyFs(); } });
+  up.addEventListener("click", function () { var i = STEPS.indexOf(fs); if (i < STEPS.length - 1) { fs = STEPS[i + 1]; applyFs(); } });
+  reset.addEventListener("click", function () { fs = 1; applyFs(); });
+  applyFs();
+
+  /* Summaries view: one line per G/W/C item, from summaries.json */
+  var S = {};
+  try { S = JSON.parse(document.getElementById("summaries-data").textContent) || {}; } catch (e) { S = {}; }
+  var box = document.getElementById("summaries");
+  var groups = S.groups || [];
+  box.innerHTML = groups.length ? (S.note ? '<p class="sum-note">' + esc(S.note) + "</p>" : "") + groups.map(function (g) {
+    return '<div class="sum-group"><h3>' + esc(g.title) + "</h3>" + (g.items || []).map(function (it) {
+      return '<div class="sum-row"><span class="sum-id">' + esc(it.id) + '</span><div><span class="sum-t">' + esc(it.title) + ".</span> " + esc(it.summary) + "</div></div>";
+    }).join("") + "</div>";
+  }).join("") : '<p class="sum-note">No summaries yet: add summaries.json to the repo.</p>';
+  var thread = document.getElementById("thread"), heading = document.querySelector(".thread-heading");
+  var viewBtns = [].slice.call(document.querySelectorAll("[data-view]"));
+  function setView(v) {
+    var sum = v === "summary";
+    box.hidden = !sum; thread.hidden = sum; if (heading) heading.hidden = sum;
+    viewBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.view === v)); });
+    ui.view = v; saveUI();
+  }
+  viewBtns.forEach(function (b) { b.addEventListener("click", function () { setView(b.dataset.view); }); });
+  /* A response chip jumps into the thread, so leave the Summaries view first */
+  var chipsEl = document.getElementById("chips");
+  if (chipsEl) chipsEl.addEventListener("click", function () { if (!box.hidden) setView("thread"); }, true);
+  setView(ui.view === "summary" ? "summary" : "thread");
 })();
 </script>
 </body>

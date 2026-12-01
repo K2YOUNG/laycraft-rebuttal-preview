@@ -1,0 +1,35 @@
+{
+  "note": "One-line summaries of each response item, written Dec 1 from the current doc. They do not update automatically: edit summaries.json in the repo when a response changes.",
+  "groups": [
+    {"title": "General response", "items": [
+      {"id": "G1", "title": "Planner and Scope Judge accuracy", "summary": "Planner fully correct on 72.6% of requests; Scope Judge keeps 781/781 requested properties (recall 1.000, precision 0.854)."},
+      {"id": "G2", "title": "Repeated runs and a second backbone", "summary": "Three seeds: 0.666 ± 0.012. Qwen 3.8 27B: LayCraft 0.588 vs Magentic-One 0.540, Code-not-Canvas 0.410, MetaGPT 0.224, OWL 0.102."},
+      {"id": "G3", "title": "Baseline configurations", "summary": "Baselines saw only run status and traceback; same construction guide; prompts tuned on the dev set; versions and turn limits in Table R1."},
+      {"id": "G4", "title": "Free-form instructions", "summary": "Concede the instructions are template-based; on 50 hand-rewritten requests LayCraft scores 0.500 vs 0.440."}
+    ]},
+    {"title": "Response (jPWX)", "items": [
+      {"id": "W1", "title": "Baselines with access to the Grader", "summary": "The Grader is part of LayCraft (checks its own plan). With it, baselines trail by ≥18 pp at a matched budget; uncapped, Magentic-One reaches 0.692 at 3.5× the tokens."},
+      {"id": "W2", "title": "Plan accuracy and free-form", "summary": "See G1 and G4. Oracle plan: 0.662 → 0.790. The Planner proposes 10.2 targets (1.6 requested); the Scope Judge removes 97% of the unrequested."},
+      {"id": "W3", "title": "Parse-and-retrieve, novelty, diversity", "summary": "Retrieval 0.616 vs 0.662; it fails when no training pattern fits the plan. No LayCraft layout copies a training pattern; diversity 2.62 vs 2.42."},
+      {"id": "W4–W5", "title": "Seeds, paired tests, second backbone", "summary": "Seeds and backbone in G2; Table R3: significant against every baseline; Critic +3.2 pp, not significant on Hard."},
+      {"id": "W6", "title": "Legality of “w/ NL plan”", "summary": "Selection is legality-first; NL plans state wrong sizes; “w/o Grader” accepts the last pass; “+Planner” includes the Scope Judge."},
+      {"id": "W7", "title": "ChatPattern and LLM-Modulo", "summary": "ChatPattern controls pattern sets through fixed tools, not single patterns; LLM-Modulo is not claimed; the contribution is bringing it to layouts."},
+      {"id": "W8–W9", "title": "Prompts, code, configurations, cost", "summary": "Configurations in G3; prompts and code released; Table R4 gives tokens, calls and wall-clock; checker time under 0.1%."},
+      {"id": "C & L", "title": "Comments and Limitations", "summary": "Figure 4 cases, absolute gain, typos; adds synthetic rule sets, no human check of instructions and the 14-property limit to the Limitations."}
+    ]},
+    {"title": "Response (eRvy)", "items": [
+      {"id": "W1", "title": "Single-agent loop, same representation", "summary": "It is Table 3’s “+Grader” row (0.500); the plan and Scope Judge raise Success to 0.630, the Critic to 0.662 (Table R5)."},
+      {"id": "W2", "title": "Free-form instructions", "summary": "See G4: comparable performance on 50 human-written requests."},
+      {"id": "W3", "title": "NL-plan ablation", "summary": "Table R6, one factor per row: NL plan 0.282 → structured 0.444 → plan checks 0.454 → Scope Judge 0.662."},
+      {"id": "C1", "title": "Figure 4", "summary": "Agree; the caption will explain the failure by wire width only."},
+      {"id": "C2", "title": "Baseline tools, versions, budgets", "summary": "Baselines saw only run status and traceback; details in G3; prompts and code released."},
+      {"id": "C3", "title": "Per-property accuracy", "summary": "Table R7: five weakest properties 0.606–0.727; numeric ranges fail in planning, arrangement in drawing; two examples."}
+    ]},
+    {"title": "Response (7evH)", "items": [
+      {"id": "W1", "title": "Realism of instructions, rules, data", "summary": "Agree: limited by annotators and public data, rules simplified on purpose; the pipeline extends; G4 shows human-written results."},
+      {"id": "W2", "title": "One backbone, one run", "summary": "See G2: three seeds and Qwen 3.8 27B."},
+      {"id": "W3", "title": "Planner and Scope Judge accuracy", "summary": "See G1; no requirement omitted or removed; wrong categories still matter (Success 0.813 vs 0.263)."},
+      {"id": "C1", "title": "Typo", "summary": "Fix “qualitativue” at L564."}
+    ]}
+  ]
+}

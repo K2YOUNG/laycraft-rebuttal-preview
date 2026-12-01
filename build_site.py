@@ -268,8 +268,12 @@ def main():
     sanity(data)
 
     tpl = open(os.path.join(HERE, "template.html"), encoding="utf-8").read()
-    assert "__DATA__" in tpl and "__FEEDBACK_URL__" in tpl
+    assert "__DATA__" in tpl and "__FEEDBACK_URL__" in tpl and "__SUMMARIES__" in tpl
     tpl = tpl.replace("__FEEDBACK_URL__", FEEDBACK_URL)
+    # Hand-written one-line summaries for the Summaries view (summaries.json, optional).
+    spath = os.path.join(HERE, "summaries.json")
+    summ = json.load(open(spath, encoding="utf-8")) if os.path.exists(spath) else {}
+    tpl = tpl.replace("__SUMMARIES__", json.dumps(summ, ensure_ascii=False).replace("</", "<\\/"))
     # The page changes when the Doc text or the template changes, so both go into the version hash.
     sha = hashlib.sha256((json.dumps(data, sort_keys=True, ensure_ascii=False) + tpl).encode("utf-8")).hexdigest()
     vpath = os.path.join(HERE, "version.json")
