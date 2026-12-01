@@ -249,8 +249,32 @@ def canon(md):
         block_end = (not nxt.strip()) or nxt.lstrip().startswith(("- ", "* ", "+ ", "|", "#", ">")) \
             or bool(re.match(r"^\s*\d+[.)] ", nxt)) or is_row(line.strip())
         out.append(lead + (stripped if trail < 2 or block_end else body))
+    out = [minimize_line(l) for l in out]
     md = re.sub(r"\n{3,}", "\n\n", "\n".join(out))
     return md.strip("\n")
+
+
+def minimize_line(line):
+    """Shorter spelling of one line with the same rendering: bold phrases separated only by spaces are
+    merged ("**a** **b**" -> "**a b**"), and table rows lose their outer pipes and the spaces around
+    pipes (cells are trimmed when rendered). Lines with inline code or escaped pipes are left alone."""
+    if "`" in line or "\\|" in line:
+        return line
+    prev = None
+    while prev != line:
+        prev = line
+        line = re.sub(r"\*\*([^*\n]*[^*\s])\*\*( +)\*\*([^*\s][^*\n]*?)\*\*", r"**\1\2\3**", line, count=1)
+    t = line.strip()
+    if "|" in t and is_row(t):
+        cells = [c.strip() for c in t.strip("|").split("|")]
+        if len(cells) >= 2:
+            if all(re.match(r"^:?-+:?$", c) for c in cells):
+                cells = [(":" if c.startswith(":") else "") + "-" + (":" if c.endswith(":") and len(c) > 1 else "") for c in cells]
+            row = "|".join(cells)
+            if re.match(r"^([-+*#>]|\d+[.)])", row) and not all(re.match(r"^:?-:?$", c) for c in cells):
+                row = "|" + row
+            return row
+    return line
 
 
 def review(els, name):
