@@ -190,6 +190,25 @@ def head_idx(els, pred):
     return None
 
 
+def latest_pred(els, base_re):
+    """Start predicate for the newest version of a response heading: "X - v3" wins over "X - v2", which
+    wins over a plain "X" (version 1). The Doc keeps older versions in place, so the page follows the
+    newest one. With no matching heading the plain prefix match is returned (the greeting fallback in
+    response() still applies)."""
+    best, best_v = None, -1
+    for e in els:
+        if e["kind"] == "P" and e["head"]:
+            t = " ".join(e["txt"].split())
+            m = re.match(r"^(?:%s)(?:\s*[-–—]\s*v(\d+))?$" % base_re, t, re.I)
+            if m:
+                v = int(m.group(1)) if m.group(1) else 1
+                if v > best_v:
+                    best, best_v = t, v
+    if best is None:
+        return lambda t: bool(re.match(r"^(?:%s)" % base_re, t))
+    return lambda t: t == best
+
+
 def response(els, start_pred, greet_re):
     i = head_idx(els, start_pred)
     if i is not None:
@@ -330,9 +349,9 @@ def build_data(els):
         raise KeyError("score table")
     hdr = tbl["rows"][0]
     scores = {r[0]: dict(zip(hdr[1:], r[1:])) for r in tbl["rows"][1:] if r and r[0] in REVIEWERS}
-    responses = {"General": response(els, lambda t: t.startswith("General Response"), r"^Dear reviewers? and AC")}
+    responses = {"General": response(els, latest_pred(els, r"General Response"), r"^Dear reviewers? and AC")}
     for r in REVIEWERS:
-        responses[r] = response(els, lambda t, r=r: bool(re.match(r"^Response\s*\(%s\)" % re.escape(r), t)),
+        responses[r] = response(els, latest_pred(els, r"Response\s*\(%s\)" % re.escape(r)),
                                 r"^Dear reviewer %s" % re.escape(r))
     revs = [dict(id=r, fields=review(els, r)) for r in REVIEWERS]
     # Reviews exactly as OpenReview shows them (reviews.json, read from the forum); the Doc copy is the fallback.

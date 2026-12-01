@@ -1,35 +1,165 @@
 {
-  "note": "One-line summaries of each response item, written Dec 1 from the current doc. They do not update automatically: edit summaries.json in the repo when a response changes.",
-  "groups": [
-    {"title": "General response", "items": [
-      {"id": "G1", "title": "Planner and Scope Judge accuracy", "summary": "Planner fully correct on 72.6% of requests; Scope Judge keeps 781/781 requested properties (recall 1.000, precision 0.854)."},
-      {"id": "G2", "title": "Repeated runs and a second backbone", "summary": "Three seeds: 0.666 ± 0.012. Qwen 3.8 27B: LayCraft 0.588 vs Magentic-One 0.540, Code-not-Canvas 0.410, MetaGPT 0.224, OWL 0.102."},
-      {"id": "G3", "title": "Baseline configurations", "summary": "Baselines saw only run status and traceback; same construction guide; prompts tuned on the dev set; versions and turn limits in Table R1."},
-      {"id": "G4", "title": "Free-form instructions", "summary": "Concede the instructions are template-based; on 50 hand-rewritten requests LayCraft scores 0.500 vs 0.440."}
-    ]},
-    {"title": "Response (jPWX)", "items": [
-      {"id": "W1", "title": "Baselines with access to the Grader", "summary": "The Grader is part of LayCraft (checks its own plan). With it, baselines trail by ≥18 pp at a matched budget; uncapped, Magentic-One reaches 0.692 at 3.5× the tokens."},
-      {"id": "W2", "title": "Plan accuracy and free-form", "summary": "See G1 and G4. Oracle plan: 0.662 → 0.790. The Planner proposes 10.2 targets (1.6 requested); the Scope Judge removes 97% of the unrequested."},
-      {"id": "W3", "title": "Parse-and-retrieve, novelty, diversity", "summary": "Retrieval 0.616 vs 0.662; it fails when no training pattern fits the plan. No LayCraft layout copies a training pattern; diversity 2.62 vs 2.42."},
-      {"id": "W4–W5", "title": "Seeds, paired tests, second backbone", "summary": "Seeds and backbone in G2; Table R3: significant against every baseline; Critic +3.2 pp, not significant on Hard."},
-      {"id": "W6", "title": "Legality of “w/ NL plan”", "summary": "Selection is legality-first; NL plans state wrong sizes; “w/o Grader” accepts the last pass; “+Planner” includes the Scope Judge."},
-      {"id": "W7", "title": "ChatPattern and LLM-Modulo", "summary": "ChatPattern controls pattern sets through fixed tools, not single patterns; LLM-Modulo is not claimed; the contribution is bringing it to layouts."},
-      {"id": "W8–W9", "title": "Prompts, code, configurations, cost", "summary": "Configurations in G3; prompts and code released; Table R4 gives tokens, calls and wall-clock; checker time under 0.1%."},
-      {"id": "C & L", "title": "Comments and Limitations", "summary": "Figure 4 cases, absolute gain, typos; adds synthetic rule sets, no human check of instructions and the 14-property limit to the Limitations."}
-    ]},
-    {"title": "Response (eRvy)", "items": [
-      {"id": "W1", "title": "Single-agent loop, same representation", "summary": "It is Table 3’s “+Grader” row (0.500); the plan and Scope Judge raise Success to 0.630, the Critic to 0.662 (Table R5)."},
-      {"id": "W2", "title": "Free-form instructions", "summary": "See G4: comparable performance on 50 human-written requests."},
-      {"id": "W3", "title": "NL-plan ablation", "summary": "Table R6, one factor per row: NL plan 0.282 → structured 0.444 → plan checks 0.454 → Scope Judge 0.662."},
-      {"id": "C1", "title": "Figure 4", "summary": "Agree; the caption will explain the failure by wire width only."},
-      {"id": "C2", "title": "Baseline tools, versions, budgets", "summary": "Baselines saw only run status and traceback; details in G3; prompts and code released."},
-      {"id": "C3", "title": "Per-property accuracy", "summary": "Table R7: five weakest properties 0.606–0.727; numeric ranges fail in planning, arrangement in drawing; two examples."}
-    ]},
-    {"title": "Response (7evH)", "items": [
-      {"id": "W1", "title": "Realism of instructions, rules, data", "summary": "Agree: limited by annotators and public data, rules simplified on purpose; the pipeline extends; G4 shows human-written results."},
-      {"id": "W2", "title": "One backbone, one run", "summary": "See G2: three seeds and Qwen 3.8 27B."},
-      {"id": "W3", "title": "Planner and Scope Judge accuracy", "summary": "See G1; no requirement omitted or removed; wrong categories still matter (Success 0.813 vs 0.263)."},
-      {"id": "C1", "title": "Typo", "summary": "Fix “qualitativue” at L564."}
-    ]}
-  ]
+ "note": "One-line summaries of each v2 response item, written Dec 1 from the v2 sections of the doc. They do not update automatically: edit summaries.json in the repo when a response changes.",
+ "groups": [
+  {
+   "title": "General response",
+   "items": [
+    {
+     "id": "Sum",
+     "title": "Summary",
+     "summary": "LayCraftBench and LayCraft, an agentic framework with a deterministic Grader, for layout patterns from natural-language instructions and design rules."
+    },
+    {
+     "id": "Str",
+     "title": "Strengths",
+     "summary": "Well-defined task scored deterministically (jPWX, eRvy); carefully built benchmark; consistent ablations (jPWX); clear gain over baselines (eRvy); meaningful direction, clearly written (7evH)."
+    },
+    {
+     "id": "M1",
+     "title": "Access to the evaluator",
+     "summary": "The Grader checks LayCraft's own plan, never the ground truth. Given it as a tool at LayCraft's budget, every baseline trails by ≥18.0 pp; unmatched, Magentic-One leads by 3.0 pp at 3.5× the tokens."
+    },
+    {
+     "id": "M2",
+     "title": "Where the gain comes from",
+     "summary": "Single-agent loop 0.500 vs 0.662; the checkable plan brings most of the gain (structured plan +16.2 pp, Scope Judge +20.8 pp)."
+    },
+    {
+     "id": "M3",
+     "title": "Planner and Scope Judge accuracy",
+     "summary": "Planner fully correct on 72.6% of requests; Scope Judge keeps all 781 requested properties; oracle plan gives 0.790, so plan errors are a main cause of failure."
+    },
+    {
+     "id": "M4",
+     "title": "Single run and one backbone",
+     "summary": "Three runs 0.666 ± 0.012; paired tests +10.4 pp over Magentic-One (95% CI [6.0, 14.8]); Qwen 3.8 27B: 0.588 vs 0.540 for the best baseline."
+    },
+    {
+     "id": "M5",
+     "title": "Free-form instructions and realism",
+     "summary": "Agree the instructions are template-based; on 50 rewritten instructions Success 0.500 vs 0.440 (Hard 0.300 vs 0.350)."
+    },
+    {
+     "id": "M6",
+     "title": "Generation vs. retrieval",
+     "summary": "Parse-and-retrieve 0.616 vs 0.662; no LayCraft layout copies a training pattern."
+    },
+    {
+     "id": "M7",
+     "title": "Baseline settings and cost",
+     "summary": "Libraries, turn limits, decoding, feedback and dev-set tuning stated; tokens, LLM calls and wall-clock reported per system."
+    },
+    {
+     "id": "Rev",
+     "title": "Planned revisions",
+     "summary": "Module accuracies, template-based wording, baseline settings, relabel Table 3, Figure 4 caption with Hard and failure cases, Limitations, absolute gain, typos, release prompts and code."
+    }
+   ]
+  },
+  {
+   "title": "Response (jPWX)",
+   "items": [
+    {
+     "id": "W1",
+     "title": "Grader to baselines & construction guide",
+     "summary": "The Grader checks LayCraft's own plan, not the ground truth. As a tool with no limit, Magentic-One 0.692 at 154k vs LayCraft 0.662 at 43k; at a matched budget LayCraft leads all by ≥18.0 pp. Table 1 baselines: same guide, run status and traceback, turn limits listed."
+    },
+    {
+     "id": "W2",
+     "title": "Plan accuracy and “free-form” instructions",
+     "summary": "Planner correct on 363/500; Scope Judge keeps all requested (recall 1.000, precision 0.854) and removes 97% of the unrequested; oracle plan 0.662 → 0.790; 50 rewritten requests 0.500 vs 0.440."
+    },
+    {
+     "id": "W3",
+     "title": "Parse-and-retrieve, novelty, diversity",
+     "summary": "Retrieval 0.616 vs 0.662, failing when no training pattern meets the plan; no copies (DINOv3 distance 0.039 vs 0.026); diversity 2.62 vs 2.42."
+    },
+    {
+     "id": "W4 & W5",
+     "title": "Seeds, paired tests, second backbone",
+     "summary": "Three seeds 0.666 ± 0.012; Qwen 3.8 27B 0.588 vs Magentic-One 0.540; Table R1: significant against every baseline (+10.4 to +39.4 pp); Critic +3.2 pp, not significant on Hard."
+    },
+    {
+     "id": "W6",
+     "title": "“w/ NL plan” and “w/o Grader”",
+     "summary": "Selection is legality-first; NL plans state unrequested sizes or miss the layout size; “w/o Grader” accepts the last pass; “+Planner” includes the Scope Judge."
+    },
+    {
+     "id": "W7",
+     "title": "ChatPattern and LLM-Modulo",
+     "summary": "ChatPattern (cited) controls pattern sets via fixed tools, not single-pattern requirements; LLM-Modulo not claimed; the contribution is bringing it to layouts."
+    },
+    {
+     "id": "W8 & W9",
+     "title": "Prompts, configurations, cost",
+     "summary": "Prompts and code released; T=1.0, top-p 0.95, top-k 64; tokens/calls/wall-clock LayCraft 43.8k/12.4/2.0h vs Magentic-One 55.6k/7.4/2.2h and others; checker time <0.1%."
+    },
+    {
+     "id": "C & L",
+     "title": "Comments and limitations",
+     "summary": "Prompts tuned on the dev set; five weakest properties 0.606–0.727; adds Hard and failure cases, absolute gain, typos and three limitations."
+    }
+   ]
+  },
+  {
+   "title": "Response (eRvy)",
+   "items": [
+    {
+     "id": "W1",
+     "title": "Single-agent loop with the same representation",
+     "summary": "It is Table 3’s “+Grader” row (relabelled): Success 0.500, Legality up but not Adherence; plan and Scope Judge 0.630, Critic 0.662 (Table R2)."
+    },
+    {
+     "id": "W2",
+     "title": "Free-form instructions",
+     "summary": "Agree, template-based, claim rephrased; 50 rewritten requests 0.500 vs 0.440 (Medium 0.633 vs 0.500, Hard 0.300 vs 0.350); engineer-written instructions left to future work."
+    },
+    {
+     "id": "W3",
+     "title": "Disentangling the NL plan ablation",
+     "summary": "Table R6 step by step: NL plan 0.282 → structured 0.444 → plan checks 0.454 → Scope Judge 0.662."
+    },
+    {
+     "id": "C1",
+     "title": "Misleading Figure 4 explanation",
+     "summary": "Agree; the caption will explain the baseline failure by wire width only."
+    },
+    {
+     "id": "C2",
+     "title": "Baseline checker tools, prompts, versions, budgets",
+     "summary": "Baselines saw only run status and traceback, same guide; Table R3 lists libraries and limits; prompts and code released."
+    },
+    {
+     "id": "C3",
+     "title": "Per-property accuracy and planning failures",
+     "summary": "Table R4: five weakest 0.606–0.727; numeric ranges fail in planning, arrangement in drawing; two spatial-uniformity examples."
+    }
+   ]
+  },
+  {
+   "title": "Response (7evH)",
+   "items": [
+    {
+     "id": "W1",
+     "title": "Realism of instructions, design rules and layout data",
+     "summary": "Agree; limited by annotators and public data, rules simplified on purpose; the pipeline extends; engineer-written instructions future work; Table R5: 0.500 vs 0.440 on 50 rewritten requests."
+    },
+    {
+     "id": "W2",
+     "title": "One backbone, one run",
+     "summary": "Three runs 0.666 ± 0.012 (95% CI [0.624, 0.706]); Qwen 3.8 27B: LayCraft 0.588 vs Magentic-One 0.540."
+    },
+    {
+     "id": "W3",
+     "title": "Accuracy of the Planner and Scope Judge",
+     "summary": "Scope Judge kept all 781; Planner 72.6%; no omissions or removals; wrong categories still matter (Success 0.813 vs 0.263)."
+    },
+    {
+     "id": "C1",
+     "title": "Typo",
+     "summary": "Fix “qualitativue” at L564."
+    }
+   ]
+  }
+ ]
 }
