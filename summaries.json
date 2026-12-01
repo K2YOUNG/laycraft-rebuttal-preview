@@ -117,7 +117,7 @@
     {
      "id": "W3",
      "title": "Disentangling the NL plan ablation",
-     "summary": "Table R6 step by step: NL plan 0.282 → structured 0.444 → plan checks 0.454 → Scope Judge 0.662."
+     "summary": "Table R3 step by step: NL plan 0.282 → structured 0.444 → plan checks 0.454 → Scope Judge 0.662."
     },
     {
      "id": "C1",
@@ -127,12 +127,12 @@
     {
      "id": "C2",
      "title": "Baseline checker tools, prompts, versions, budgets",
-     "summary": "Baselines saw only run status and traceback, same guide; Table R3 lists libraries and limits; prompts and code released."
+     "summary": "Baselines saw only run status and traceback, same guide; Table R4 lists libraries and limits; prompts and code released."
     },
     {
      "id": "C3",
      "title": "Per-property accuracy and planning failures",
-     "summary": "Table R4: five weakest 0.606–0.727; numeric ranges fail in planning, arrangement in drawing; two spatial-uniformity examples."
+     "summary": "Table R5: five weakest 0.606–0.727; numeric ranges fail in planning, arrangement in drawing; two spatial-uniformity examples."
     }
    ]
   },
@@ -142,7 +142,7 @@
     {
      "id": "W1",
      "title": "Realism of instructions, design rules and layout data",
-     "summary": "Agree; limited by annotators and public data, rules simplified on purpose; the pipeline extends; engineer-written instructions future work; Table R5: 0.500 vs 0.440 on 50 rewritten requests."
+     "summary": "Agree; limited by annotators and public data, rules simplified on purpose; the pipeline extends; engineer-written instructions future work; Table R6: 0.500 vs 0.440 on 50 rewritten requests."
     },
     {
      "id": "W2",
