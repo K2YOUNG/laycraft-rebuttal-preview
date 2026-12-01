@@ -879,6 +879,19 @@
   .sum-group h3 + .sum-row { border-top: 0; }
   .sum-id { font-weight: 700; color: var(--or-red); white-space: nowrap; }
   .sum-t { font-weight: 600; color: var(--or-blue-dark); }
+
+  /* Prominent View and Text size controls; plain response chips */
+  .fc-strong .fc-label { font-size: 13px; font-weight: 700; color: var(--or-blue-dark); }
+  .seg.seg-x { border: 1.5px solid var(--or-blue); border-radius: 6px; }
+  .seg.seg-x button { height: 34px; padding: 0 16px; font-size: 14px; font-weight: 600; color: var(--or-blue-dark); }
+  .seg.seg-x button + button { border-left: 1.5px solid var(--or-blue); }
+  .seg.seg-x button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--or-blue-soft); }
+  .seg.seg-x button[aria-pressed="true"] { background: var(--or-blue-dark); color: #fff; }
+  .seg-size #fs-down { font-size: 13px; padding: 0 14px; }
+  .seg-size #fs-up { font-size: 18px; padding: 0 14px; }
+  .seg-size #fs-reset { min-width: 66px; font-variant-numeric: tabular-nums; }
+  .chip { background: #fff; border-color: var(--or-border-strong); color: var(--or-blue-dark); }
+  .chip:hover { background: var(--or-blue-soft); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.6/lib/marked.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
@@ -972,7 +985,7 @@
       <ul>
         <li>Markdown is rendered with the same library and options as OpenReview's web client: <code>marked</code> 15 with <code>gfm: true, breaks: false</code> (single line breaks do not start a new line), raw HTML shown as text, then DOMPurify.</li>
         <li>The character counter uses JavaScript string length—matching OpenReview's 5,000-character validation.</li>
-        <li><b>Paste-ready</b>: Google Doc text with <code>- </code> on bullet lines and blank lines where paragraphs/tables would otherwise merge. Bold text in the Doc becomes <code>**bold**</code> in both modes, and the markers count toward the 5,000 limit. <b>Doc as-is</b>: raw paragraphs joined by single line breaks.</li>
+        <li><b>Paste-ready</b>: Google Doc text with <code>- </code> on bullet lines and blank lines where paragraphs/tables would otherwise merge. Bold text in the Doc becomes <code>**bold**</code>, and the markers count toward the 5,000 limit.</li>
         <li>Switch any author response to <b>Write</b> to edit live or paste updated text. Edits persist in your browser's local storage only.</li>
         <li>Note: MathJax typesetting of <code>$…$</code> is not simulated and is instead flagged in the linter warnings below each response.</li>
       </ul>
@@ -981,6 +994,21 @@
 
   <div class="sticky-sentinel" aria-hidden="true"></div>
   <section class="filter-controls" id="filter-bar" aria-label="Forum filter and preview controls">
+    <div class="fc-group fc-strong">
+      <span class="fc-label">View</span>
+      <span class="seg seg-x seg-view" role="group" aria-label="View">
+        <button type="button" data-view="thread">Thread</button>
+        <button type="button" data-view="summary">Summaries</button>
+      </span>
+    </div>
+    <div class="fc-group fc-strong">
+      <span class="fc-label">Text size</span>
+      <span class="seg seg-x seg-size" role="group" aria-label="Review and response text size">
+        <button type="button" id="fs-down" aria-label="Smaller review and response text" title="Smaller text">A−</button>
+        <button type="button" id="fs-reset" aria-label="Reset text size" title="Reset text size">100%</button>
+        <button type="button" id="fs-up" aria-label="Larger review and response text" title="Larger text">A+</button>
+      </span>
+    </div>
     <div class="fc-group">
       <label class="fc-label" for="filter-type">Filter:</label>
       <select id="filter-type" class="fc-select">
@@ -989,29 +1017,6 @@
         <option value="reviews">Official Reviews Only</option>
       </select>
     </div>
-    <div class="fc-group">
-      <span class="fc-label">Source:</span>
-      <span class="seg" role="group" aria-label="Source text">
-        <button type="button" data-mode="ready">Paste-ready</button>
-        <button type="button" data-mode="raw">Doc as-is</button>
-      </span>
-    </div>
-    <div class="fc-group">
-      <span class="fc-label">View:</span>
-      <span class="seg seg-x" role="group" aria-label="View">
-        <button type="button" data-view="thread">Thread</button>
-        <button type="button" data-view="summary">Summaries</button>
-      </span>
-    </div>
-    <div class="fc-group">
-      <span class="fc-label">Text:</span>
-      <span class="seg seg-x" role="group" aria-label="Review and response text size">
-        <button type="button" id="fs-down" aria-label="Smaller review and response text" title="Smaller text">A−</button>
-        <button type="button" id="fs-reset" aria-label="Reset text size" title="Reset text size">100%</button>
-        <button type="button" id="fs-up" aria-label="Larger review and response text" title="Larger text">A+</button>
-      </span>
-    </div>
-    <button type="button" class="or-btn" id="toggle-reviews">Collapse reviews</button>
     <span class="spacer"></span>
     <div class="chips" id="chips" aria-label="Jump to author response"></div>
   </section>
@@ -1048,7 +1053,7 @@
   var store = {};
   try { store = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { store = {}; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
-  var mode = store.__mode === "raw" ? "raw" : "ready";
+  var mode = "ready"; // "Doc as-is" mode removed; paste-ready only
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (ch) {
@@ -1167,8 +1172,7 @@
       ul.appendChild(li);
     });
     var chip = document.getElementById("chip-" + id);
-    chip.textContent = (id === "General" ? "General" : "R-" + id) + " · " + n.toLocaleString();
-    chip.className = "chip " + levelOf(n);
+    chip.textContent = id === "General" ? "General" : "R-" + id;
   }
 
   function commentCard(id, toWhom, isGeneral) {
@@ -1615,18 +1619,6 @@
     load();
   })();
 
-  /* Collapse / Expand Reviews */
-  var collapsedAll = false;
-  document.getElementById("toggle-reviews").addEventListener("click", function (e) {
-    collapsedAll = !collapsedAll;
-    document.querySelectorAll(".note.review").forEach(function (n) {
-      n.classList.toggle("collapsed", collapsedAll);
-      var tw = n.querySelector(".twisty");
-      tw.textContent = collapsedAll ? "+" : "−";
-      tw.setAttribute("aria-expanded", String(!collapsedAll));
-    });
-    e.currentTarget.textContent = collapsedAll ? "Expand reviews" : "Collapse reviews";
-  });
 
   /* Filter Replies (All / Author Responses Only / Official Reviews Only) */
   document.getElementById("filter-type").addEventListener("change", function (e) {
