@@ -51,8 +51,22 @@ class DocParser(HTMLParser):
         self.els, self.cur, self.table, self.row, self.cell = [], None, None, None, None
         self.skip, self.in_body, self.li_depth = 0, False, 0
         self.bold_classes, self.spans = set(bold_classes), []
+        # Google Docs comments: inline markers "<sup><a href="#cmnt1">[a]</a></sup>" and, at the end of
+        # the export, the comment threads themselves ("<a id="cmnt1">[a]</a>comment text"). Neither is
+        # part of a response: skip marker text, and stop reading at the first comment thread.
+        self.cmnt_a, self.done = 0, False
 
     def handle_starttag(self, tag, attrs):
+        if self.done:
+            return
+        if tag == "a" and self.in_body:
+            a = dict(attrs)
+            if re.match(r"^cmnt\d+$", a.get("id") or ""):
+                self.done, self.cur = True, None
+                return
+            if (a.get("href") or "").startswith("#cmnt"):
+                self.cmnt_a += 1
+                return
         if tag in ("style", "script", "head"):
             self.skip += 1
         elif tag == "body":
@@ -75,6 +89,11 @@ class DocParser(HTMLParser):
             self._add("\u000b")
 
     def handle_endtag(self, tag):
+        if self.done:
+            return
+        if tag == "a" and self.cmnt_a:
+            self.cmnt_a -= 1
+            return
         if tag in ("style", "script", "head"):
             self.skip = max(0, self.skip - 1)
         elif tag == "span" and self.spans:
@@ -104,7 +123,7 @@ class DocParser(HTMLParser):
             self.cur["parts"].append((s, bool(self.spans) and self.spans[-1]))
 
     def handle_data(self, data):
-        if self.skip or not self.in_body:
+        if self.skip or not self.in_body or self.done or self.cmnt_a:
             return
         self._add(data.replace("\xa0", " "))
 
